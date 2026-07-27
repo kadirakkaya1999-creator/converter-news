@@ -1,0 +1,8 @@
+{
+  "vehicles": [
+    { "id": "g20", "label": "BMW G20 330i", "file": "g20_330i.glb", "default": true },
+    { "id": "honda", "label": "Honda Civic", "file": "honda.glb", "default": false },
+    { "id": "honda2", "label": "Honda Civic 2", "file": "honda2.glb", "default": false },
+    { "id": "egea", "label": "Fiat Egea", "file": "egea.glb", "default": false }
+  ]
+}
