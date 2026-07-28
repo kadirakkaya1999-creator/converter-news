@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>G20 → G80 M3 | 3D Configurator</title>
+<title>Evrensel 3D Araç Konfiguratörü</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -17,18 +17,18 @@
   <!-- ÜST MARKA BLOĞU -->
   <header class="brand">
     <div class="brand-mark">
-      <span class="brand-chip">G20 → G80</span>
-      <h1>M3 <span class="accent">3D CONFIGURATOR</span></h1>
+      <span class="brand-chip">PARÇA TRANSPLANT</span>
+      <h1>3D <span class="accent">ARAÇ KONFIGURATÖRÜ</span></h1>
     </div>
   </header>
 
   <!-- ALT HUD ŞERİDİ -->
   <div class="hud" id="hud">
-    <div class="hud-item"><span class="hud-label">ARAÇ</span><span class="hud-value" id="hudVehicle">G20 330i</span></div>
+    <div class="hud-item"><span class="hud-label">ARAÇ</span><span class="hud-value" id="hudVehicle">—</span></div>
     <div class="hud-sep"></div>
-    <div class="hud-item"><span class="hud-label">TAKILI M3 PARÇA</span><span class="hud-value" id="hudParts">Yok</span></div>
+    <div class="hud-item"><span class="hud-label">TAKILI PARÇA</span><span class="hud-value" id="hudParts">Yok</span></div>
     <div class="hud-sep"></div>
-    <div class="hud-item"><span class="hud-label">BOYA</span><span class="hud-value" id="hudPaint">—</span></div>
+    <div class="hud-item"><span class="hud-label">GÖVDE</span><span class="hud-value" id="hudPaint">—</span></div>
     <div class="hud-sep"></div>
     <div class="hud-item"><span class="hud-label">JANT</span><span class="hud-value" id="hudRim">—</span></div>
     <div class="hud-sep"></div>
@@ -44,82 +44,109 @@
         <div class="pg-head"><span class="pg-index">00</span><h2>Araç Seçimi</h2></div>
         <p class="hint" style="margin-top:0;margin-bottom:12px;">Sahnede gösterilecek aracı seçin. Yeni bir araç eklemek için .glb dosyasını <code>models/</code> klasörüne koyup <code>models/manifest.json</code>'a bir satır ekleyin.</p>
         <select id="vehicleSelect" class="calib-select"></select>
-        <p class="hint" id="vehicleNote" style="display:none;">M3 dönüşüm parçaları, gövde rengi, jant rengi ve kaplama özellikleri yalnızca G20 330i modeli için hazırlandı — başka bir araç seçtiğinizde bu bölümler devre dışı kalır.</p>
       </section>
 
-      <!-- GENEL PARÇA TRANSPLANTI (herhangi bir araçtan herhangi bir araca) -->
+      <!-- PARÇA SÖKÜP TAKMA (herhangi bir araçtan herhangi bir araca) -->
       <section class="pg">
-        <div class="pg-head"><span class="pg-index">00b</span><h2>Parça Söküp Takma</h2></div>
-        <p class="hint" style="margin-top:0;margin-bottom:12px;">Bir kaynak araç seçin, aşağıdaki hazır parçalardan birine (ya da kendi isminizi yazıp) tıklayın, kaynak araçta o parçayı oluşturan yüzeylere tıklayarak seçin, sonra "Parçayı Ekle"ye basın — parça hedef araca eklenir ve gizmo ile sürükleyip kendiniz yerleştirirsiniz.</p>
+        <div class="pg-head"><span class="pg-index">01</span><h2>Parça Söküp Takma</h2></div>
+        <p class="hint" style="margin-top:0;margin-bottom:12px;">Bir kaynak araç seçin — hemen hedefin yanında sahneye gelir. Kaynak araçtaki bir parçaya (tampon, spoiler, jant vs.) tıklayıp basılı tutarak çekin, hedef aracın üzerine sürükleyip bırakın: parça hedefe eklenir, aynı yere tıklayarak hedefteki ESKİ parçayı sökebilir, sonra gizmo ile tam yerine oturtabilirsiniz.</p>
         <p class="sub-label" style="margin-top:0;">Kaynak Araç</p>
         <select id="donorVehicleSelect" class="calib-select"></select>
+        <label class="toggle-item" style="margin-top:12px;">
+          <span>Sürükle-Bırak Modu</span>
+          <input type="checkbox" id="dragDropMode" checked>
+          <span class="switch"></span>
+        </label>
+        <p class="hint" id="dragDropHint" style="margin-top:6px;">Kaynak araçtaki bir parçayı basılı tutup çekin — yerinden sökülür. Hedef aracın üzerine sürükleyip bırakın. (Kamerayı döndürmek için boş alandan sürükleyin.)</p>
 
-        <p class="sub-label">Parça Seç</p>
-        <div class="toggle-list" id="partPresetGrid" style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-          <button class="seg-btn" data-part="Ön Tampon">Ön Tampon</button>
-          <button class="seg-btn" data-part="Arka Tampon">Arka Tampon</button>
-          <button class="seg-btn" data-part="Spoiler">Spoiler</button>
-          <button class="seg-btn" data-part="Marşpiyel">Marşpiyel</button>
-          <button class="seg-btn" data-part="Kaput">Kaput</button>
-          <button class="seg-btn" data-part="Ayna">Ayna</button>
-          <button class="seg-btn" data-part="Far">Far</button>
-          <button class="seg-btn" data-part="Jant">Jant</button>
-        </div>
+        <details style="margin-top:14px;">
+          <summary style="cursor:pointer; font-size:12px; color:var(--text-dim); user-select:none;">Gelişmiş: isimden / listeden seçerek ekle</summary>
+          <div style="margin-top:10px;">
+            <p class="sub-label" style="margin-top:0;">Parça Seç</p>
+            <div class="toggle-list" id="partPresetGrid" style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+              <button class="seg-btn" data-part="Ön Tampon">Ön Tampon</button>
+              <button class="seg-btn" data-part="Arka Tampon">Arka Tampon</button>
+              <button class="seg-btn" data-part="Spoiler">Spoiler</button>
+              <button class="seg-btn" data-part="Marşpiyel">Marşpiyel</button>
+              <button class="seg-btn" data-part="Kaput">Kaput</button>
+              <button class="seg-btn" data-part="Ayna">Ayna</button>
+              <button class="seg-btn" data-part="Far">Far</button>
+              <button class="seg-btn" data-part="Jant">Jant</button>
+            </div>
+            <div style="display:flex; gap:8px; margin-top:8px;">
+              <input type="text" id="newPartName" placeholder="özel isim yazın…" style="flex:1; background:rgba(255,255,255,0.04); border:1px solid var(--line); border-radius:9px; color:var(--text); padding:0 10px; font-size:12.5px;">
+              <button class="btn-outline" id="customPartBtn" style="width:auto; margin-top:0; padding:0 16px;">Seç</button>
+            </div>
+            <div id="pickModeBanner" style="display:none; margin-top:12px; padding:10px; background:rgba(168,255,42,0.1); border:1px solid var(--accent); border-radius:9px; font-size:12px; color:var(--accent); text-align:center;"></div>
+            <div id="donorMeshListWrap" style="display:none; margin-top:10px;">
+              <input type="text" id="donorMeshSearch" placeholder="mesh adında ara…" style="width:100%; background:rgba(255,255,255,0.04); border:1px solid var(--line); border-radius:9px; color:var(--text); padding:8px 10px; font-size:12px; margin-bottom:6px;">
+              <div id="donorMeshList" style="max-height:220px; overflow-y:auto; border:1px solid var(--line); border-radius:9px; padding:4px;"></div>
+            </div>
+            <button class="btn-primary" id="pickModeFinish" style="display:none;">Parçayı Ekle</button>
+            <button class="btn-outline" id="pickModeCancel" style="display:none;">Vazgeç</button>
+          </div>
+        </details>
+
+        <div id="hideModeBanner" style="display:none; margin-top:12px; padding:10px; background:rgba(255,205,42,0.1); border:1px solid #ffcd2a; border-radius:9px; font-size:12px; color:#ffcd2a; text-align:center;"></div>
         <div style="display:flex; gap:8px; margin-top:8px;">
-          <input type="text" id="newPartName" placeholder="özel isim yazın…" style="flex:1; background:rgba(255,255,255,0.04); border:1px solid var(--line); border-radius:9px; color:var(--text); padding:0 10px; font-size:12.5px;">
-          <button class="btn-outline" id="customPartBtn" style="width:auto; margin-top:0; padding:0 16px;">Seç</button>
+          <button class="btn-primary" id="hideModeFinish" style="display:none; margin-top:0;">Tamam</button>
+          <button class="btn-outline" id="hideModeSkip" style="display:none; margin-top:0;">Atla (eski parça kalsın)</button>
         </div>
-
-        <div id="pickModeBanner" style="display:none; margin-top:12px; padding:10px; background:rgba(168,255,42,0.1); border:1px solid var(--accent); border-radius:9px; font-size:12px; color:var(--accent); text-align:center;"></div>
-        <div id="donorMeshListWrap" style="display:none; margin-top:10px;">
-          <input type="text" id="donorMeshSearch" placeholder="mesh adında ara…" style="width:100%; background:rgba(255,255,255,0.04); border:1px solid var(--line); border-radius:9px; color:var(--text); padding:8px 10px; font-size:12px; margin-bottom:6px;">
-          <div id="donorMeshList" style="max-height:220px; overflow-y:auto; border:1px solid var(--line); border-radius:9px; padding:4px;"></div>
-        </div>
-        <button class="btn-primary" id="pickModeFinish" style="display:none;">Parçayı Ekle</button>
-        <button class="btn-outline" id="pickModeCancel" style="display:none;">Vazgeç</button>
 
         <div id="customPartsList"></div>
       </section>
 
-      <!-- G20'YE ÖZEL BÖLÜMLER (başka araç seçilince kilitlenir) -->
-      <div id="g20OnlyFeatures">
-
-      <!-- 1. M3 DÖNÜŞÜM PARÇALARI -->
+      <!-- 02. GÖVDE RENGİ -->
       <section class="pg">
-        <div class="pg-head">
-          <span class="pg-index">01</span>
-          <h2>M3 Dönüşüm Parçaları</h2>
+        <div class="pg-head"><span class="pg-index">02</span><h2>Gövde Rengi</h2></div>
+        <p class="hint" style="margin-top:0;margin-bottom:12px;">Önce sahnedeki araç gövdesine ait boyalı yüzeylere tıklayarak işaretleyin, ardından bir renk seçin. Her araç modelinin mesh isimleri farklı olduğundan bu işaret bir kereye mahsus yapılır.</p>
+        <button class="btn-outline" id="bodyTagBtn">Gövde Yüzeylerini İşaretle</button>
+        <div id="bodyTagBanner" style="display:none; margin-top:10px; padding:10px; background:rgba(168,255,42,0.1); border:1px solid var(--accent); border-radius:9px; font-size:12px; color:var(--accent); text-align:center;">Araç gövdesine ait yüzeylere tıklayın (tekrar tıklamak seçimi kaldırır)</div>
+        <div id="bodyTagActions" style="display:none; gap:8px; margin-top:8px;">
+          <button class="btn-primary" id="bodyTagFinish" style="margin-top:0;">Bitti</button>
+          <button class="btn-outline" id="bodyTagCancel" style="margin-top:0;">Vazgeç</button>
         </div>
-        <p class="hint" style="margin-top:0;margin-bottom:14px;">G20 330i şasisi sahnede sabit. Aşağıdaki parçaları tek tek G80 M3'ten söküp takın.</p>
-        <div class="toggle-list">
-          <label class="toggle-item">
-            <span>Ön Tampon &amp; Izgara</span>
-            <input type="checkbox" id="partFrontBumper">
-            <span class="switch"></span>
-          </label>
-          <label class="toggle-item">
-            <span>Arka Tampon</span>
-            <input type="checkbox" id="partRearBumper">
-            <span class="switch"></span>
-          </label>
-          <label class="toggle-item">
-            <span>Farlar (M4 LED Far Grubu)</span>
-            <input type="checkbox" id="partHeadlights">
-            <span class="switch"></span>
-          </label>
-          <label class="toggle-item">
-            <span>Karbon Arka Spoiler</span>
-            <input type="checkbox" id="partSpoiler">
-            <span class="switch"></span>
-          </label>
-        </div>
-        <p class="hint" id="partLoadHint"></p>
+        <p class="hint" id="bodyTagStatus" style="margin-top:10px;">Henüz gövde yüzeyi işaretlenmedi.</p>
+        <div class="swatch-row" id="paintSwatches" data-target="paint" style="margin-top:12px;"></div>
+        <label class="custom-color">Özel Renk <input type="color" id="paintCustom" value="#1c1f22"></label>
       </section>
 
-      <!-- 2. KALİBRASYON MODU -->
+      <!-- 03. JANT RENGİ -->
       <section class="pg">
-        <div class="pg-head"><span class="pg-index">02</span><h2>Kalibrasyon Modu</h2></div>
-        <p class="hint" style="margin-top:0;margin-bottom:14px;">Otomatik hizalama tam oturmadıysa, takılı parçayı sahnede elle taşıyıp/döndürüp/ölçekleyerek tam yerine oturtun.</p>
+        <div class="pg-head"><span class="pg-index">03</span><h2>Jant Rengi</h2></div>
+        <p class="hint" style="margin-top:0;margin-bottom:12px;">Jant yüzeylerine tıklayarak işaretleyin, ardından bir renk seçin.</p>
+        <button class="btn-outline" id="rimTagBtn">Jant Yüzeylerini İşaretle</button>
+        <div id="rimTagBanner" style="display:none; margin-top:10px; padding:10px; background:rgba(168,255,42,0.1); border:1px solid var(--accent); border-radius:9px; font-size:12px; color:var(--accent); text-align:center;">Jant yüzeylerine tıklayın (tekrar tıklamak seçimi kaldırır)</div>
+        <div id="rimTagActions" style="display:none; gap:8px; margin-top:8px;">
+          <button class="btn-primary" id="rimTagFinish" style="margin-top:0;">Bitti</button>
+          <button class="btn-outline" id="rimTagCancel" style="margin-top:0;">Vazgeç</button>
+        </div>
+        <p class="hint" id="rimTagStatus" style="margin-top:10px;">Henüz jant yüzeyi işaretlenmedi.</p>
+        <div class="swatch-row" id="rimSwatches" data-target="rim" style="margin-top:12px;"></div>
+      </section>
+
+      <!-- 04. FARLAR -->
+      <section class="pg">
+        <div class="pg-head"><span class="pg-index">04</span><h2>Farlar</h2></div>
+        <p class="hint" style="margin-top:0;margin-bottom:12px;">Far camı/lensine tıklayarak işaretleyin, ardından açıp kapatabilirsiniz.</p>
+        <button class="btn-outline" id="headlightTagBtn">Far Yüzeylerini İşaretle</button>
+        <div id="headlightTagBanner" style="display:none; margin-top:10px; padding:10px; background:rgba(168,255,42,0.1); border:1px solid var(--accent); border-radius:9px; font-size:12px; color:var(--accent); text-align:center;">Far yüzeylerine tıklayın (tekrar tıklamak seçimi kaldırır)</div>
+        <div id="headlightTagActions" style="display:none; gap:8px; margin-top:8px;">
+          <button class="btn-primary" id="headlightTagFinish" style="margin-top:0;">Bitti</button>
+          <button class="btn-outline" id="headlightTagCancel" style="margin-top:0;">Vazgeç</button>
+        </div>
+        <p class="hint" id="headlightTagStatus" style="margin-top:10px;">Henüz far yüzeyi işaretlenmedi.</p>
+        <label class="toggle-item toggle-item--lg" style="margin-top:14px;">
+          <span>Farları Aç</span>
+          <input type="checkbox" id="toggleLights">
+          <span class="switch"></span>
+        </label>
+      </section>
+
+      <!-- 05. KALİBRASYON MODU -->
+      <section class="pg">
+        <div class="pg-head"><span class="pg-index">05</span><h2>Kalibrasyon Modu</h2></div>
+        <p class="hint" style="margin-top:0;margin-bottom:14px;">Takılı bir parçayı sahnede elle taşıyıp/döndürüp/ölçekleyerek tam yerine oturtun.</p>
         <label class="toggle-item">
           <span>Kalibrasyon Modunu Aç</span>
           <input type="checkbox" id="calibEnable" checked>
@@ -137,64 +164,14 @@
             <button class="seg-btn" data-mode="rotate">Döndür</button>
             <button class="seg-btn" data-mode="scale">Ölçek</button>
           </div>
-          <button class="btn-primary" id="calibCopy">Değerleri Kopyala</button>
-          <button class="btn-outline" id="calibReset">Otomatik Hizalamaya Dön</button>
-          <span class="copy-toast" id="calibToast">Kopyalandı — main.js'teki CALIBRATION içine yapıştırın ✓</span>
+          <button class="btn-outline" id="calibReset">Hedefin Yanına Yerleştir</button>
+          <span class="copy-toast" id="calibToast">Kopyalandı ✓</span>
         </div>
       </section>
 
-      <!-- 3. BOYA -->
+      <!-- 06. GÖRÜNÜM -->
       <section class="pg">
-        <div class="pg-head"><span class="pg-index">03</span><h2>Gövde Rengi</h2></div>
-        <div class="swatch-row" id="paintSwatches" data-target="paint"></div>
-        <label class="custom-color">Özel Renk <input type="color" id="paintCustom" value="#1c1f22"></label>
-      </section>
-
-      <!-- ARAÇ KAPLAMA -->
-      <section class="pg">
-        <div class="pg-head"><span class="pg-index">04</span><h2>Araç Kaplama</h2></div>
-        <p class="hint" style="margin-top:0;margin-bottom:12px;">Bir resim yükleyin, araç gövdesine (ve takılı M3 parçalarına) doku olarak uygulansın. Not: model panel başına düz renk için hazırlanmış, bu yüzden resim her panelde kendi ölçeğine göre yerleşir — tek parça kusursuz bir kaplama garantisi vermez.</p>
-        <label class="btn-outline" for="wrapUpload" style="display:block; text-align:center; cursor:pointer;">Resim Yükle</label>
-        <input type="file" id="wrapUpload" accept="image/*" style="display:none;">
-        <div id="wrapPreviewWrap" style="display:none; align-items:center; gap:10px; margin-top:12px;">
-          <img id="wrapPreview" style="width:40px;height:40px;object-fit:cover;border-radius:6px;border:1px solid var(--line);">
-          <span id="wrapFileName" style="font-size:12px;color:var(--text-dim); flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
-        </div>
-        <div id="wrapScaleWrap" style="display:none; margin-top:14px;">
-          <p class="sub-label" style="margin-top:0;">Kaplama Ölçeği <span id="wrapScaleValue" style="color:var(--accent); font-family:var(--font-mono);">1.00</span></p>
-          <input type="range" id="wrapScale" min="0.2" max="6" step="0.05" value="1" style="width:100%;">
-          <label class="toggle-item" style="margin-top:12px;">
-            <span>Sahnede Sürükleyerek Taşı</span>
-            <input type="checkbox" id="wrapDragMode">
-            <span class="switch"></span>
-          </label>
-          <button class="btn-outline" id="wrapOffsetReset" style="margin-top:8px;">Konumu Sıfırla</button>
-        </div>
-        <button class="btn-outline" id="wrapRemove" style="display:none;">Kaplamayı Kaldır</button>
-      </section>
-
-      <!-- 5. JANT -->
-      <section class="pg">
-        <div class="pg-head"><span class="pg-index">05</span><h2>Jant Rengi</h2></div>
-        <div class="swatch-row" id="rimSwatches" data-target="rim"></div>
-      </section>
-
-      <!-- 6. FARLAR AÇMA/KAPAMA -->
-      <section class="pg">
-        <div class="pg-head"><span class="pg-index">06</span><h2>Farlar</h2></div>
-        <label class="toggle-item toggle-item--lg">
-          <span>Farları Aç</span>
-          <input type="checkbox" id="toggleLights">
-          <span class="switch"></span>
-        </label>
-      </section>
-
-      </div>
-      <!-- /g20OnlyFeatures -->
-
-      <!-- 7. GÖRÜNÜM -->
-      <section class="pg">
-        <div class="pg-head"><span class="pg-index">07</span><h2>Görünüm</h2></div>
+        <div class="pg-head"><span class="pg-index">06</span><h2>Görünüm</h2></div>
         <label class="toggle-item">
           <span>Otomatik Döndürme</span>
           <input type="checkbox" id="toggleRotate">
@@ -207,13 +184,13 @@
           <button class="seg-btn" data-env="grid">Izgara</button>
         </div>
         <button class="btn-outline" id="resetCam">Kamerayı Sıfırla</button>
-        <p class="sub-label">Zemin Yüksekliği <span id="heightValue" style="color:var(--accent); font-family:var(--font-mono);">-1.86</span></p>
-        <input type="range" id="heightAdjust" min="-2.5" max="0.3" step="0.005" value="-1.86" style="width:100%;">
+        <p class="sub-label">Zemin Yüksekliği (ince ayar) <span id="heightValue" style="color:var(--accent); font-family:var(--font-mono);">0.00</span></p>
+        <input type="range" id="heightAdjust" min="-1" max="1" step="0.005" value="0" style="width:100%;">
       </section>
 
-      <!-- 8. EXPORT -->
+      <!-- 07. EXPORT -->
       <section class="pg pg--last">
-        <div class="pg-head"><span class="pg-index">08</span><h2>Dışa Aktar</h2></div>
+        <div class="pg-head"><span class="pg-index">07</span><h2>Dışa Aktar</h2></div>
         <button class="btn-primary" id="exportPng">Görüntüyü İndir (PNG)</button>
         <button class="btn-outline" id="exportConfig">Yapılandırmayı Kopyala</button>
         <span class="copy-toast" id="copyToast">Kopyalandı ✓</span>
@@ -225,7 +202,7 @@
   <!-- YÜKLEME EKRANI -->
   <div class="loader" id="loader">
     <div class="loader-inner">
-      <div class="loader-title" id="loaderTitle">G20 330i modeli yükleniyor</div>
+      <div class="loader-title" id="loaderTitle">Araç yükleniyor</div>
       <div class="loader-bar"><div class="loader-bar-fill" id="loaderFill"></div></div>
       <div class="loader-pct" id="loaderPct">0%</div>
     </div>

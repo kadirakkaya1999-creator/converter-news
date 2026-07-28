@@ -201,6 +201,10 @@ input[type="range"]::-moz-range-thumb{
   appearance:none; cursor:pointer;
 }
 .calib-select:focus{ outline:none; border-color: var(--panel-border); }
+.calib-select option{
+  background-color: #14161a;
+  color: var(--text);
+}
 #calibToast{ display:block; text-align:center; }
 .swatch-row{ display:flex; flex-wrap:wrap; gap:10px; }
 .swatch{

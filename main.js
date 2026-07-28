@@ -5,31 +5,16 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 /* =====================================================================
-   KALİBRASYON — otomatik hizalama tam oturmazsa, Kalibrasyon Modu'nda
-   sürükleyip "Değerleri Kopyala" ile buraya (main.js) sabit değer olarak
-   yapıştırabilirsiniz. null bırakılırsa otomatik hizalama kullanılır.
-   NOT: Bu değerler yalnızca G20 330i şasisi için geçerlidir.
+   EVRENSEL 3D ARAÇ KONFIGURATÖRÜ
+   Bu dosya artık hiçbir araca özel sabit değer/mesh-ID listesi içermez.
+   Tüm parça sökme/takma ve renklendirme işlemleri, kullanıcının 3D
+   sahnede yüzeylere TIKLAYARAK yaptığı seçimlere dayanır — bu yüzden
+   manifest.json'a eklenen HERHANGİ bir araç için, hiçbir kod değişikliği
+   gerekmeden çalışır.
 ===================================================================== */
-const CALIBRATION = {
-  frontBumper: { position: [0.0002, -0.4049, -0.1273], rotation: [3.1416, -0.0078, 3.1413], scale: [99.8446, 101.6747, 99.5061] },
-  rearBumper: { position: [0.0142, -0.3798, -0.2849], rotation: [-3.1416, 0.001, -3.1416], scale: [99.0119, 101.4389, 107.2002] },
-  headlights: { position: [-0.0573, -0.3531, -0.2204], rotation: [3.1405, 0.0224, -3.1358], scale: [98.8256, 93.8694, 93.8694] },
-  spoiler: { position: [-0.0128, -0.025, 1.198], rotation: [-3.1416, -0.0202, -3.1416], scale: [93.0676, 68.237, 39.382] },
-};
-function applySavedCalibration(key, group) {
-  const c = CALIBRATION[key];
-  if (!c || !group) return;
-  if (c.position) group.position.set(...c.position);
-  if (c.rotation) group.rotation.set(...c.rotation);
-  if (c.scale) group.scale.set(...c.scale);
-}
 
-/* =====================================================================
-   SABİTLER
-===================================================================== */
 const TARGET_SIZE = 4.3;
 const MANIFEST_PATH = 'models/manifest.json';
-const G80_PARTS_PATH = 'models/g80_m3.glb'; // M3 parça kaynağı, her zaman sabit
 
 const PAINT_COLORS = [
   { name: 'Alpine Beyaz', hex: '#f2f3f0' },
@@ -45,64 +30,8 @@ const RIM_COLORS = [
   { name: 'Gümüş', hex: '#c7c9cc', metalness: 0.9, roughness: 0.25 },
   { name: 'Krom', hex: '#eef0f2', metalness: 1.0, roughness: 0.08 },
 ];
-
-/* =====================================================================
-   G20 (bmw_g20_330i.glb) NODE HARİTASI
-   NOT: Bu eşleşmeler yalnızca G20 330i modeline özeldir. Başka bir araç
-   seçildiğinde M3 parça değişimi / boya / jant / kaplama özellikleri
-   otomatik olarak devre dışı bırakılır (bkz. setG20FeaturesEnabled).
-===================================================================== */
-const G20_FRONT_BUMPER = [52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 76, 77, 78, 79, 80, 81, 82, 83, 144, 158, 116, 34].map(n => `Object_${n}`);
-const G20_REAR_BUMPER = [72].map(n => `Object_${n}`);
-const G20_HEADLIGHTS = [170, 171, 173, 174, 196, 198, 207, 205].map(n => `Object_${n}`);
-const G20_PAINT_NODES = [34, 44, 72, 79, 87, 94, 106, 113, 116, 126, 144, 147, 152, 158].map(n => `Object_${n}`);
-
-// Jant göbeği (küçük BMW logolu kapak, Object_N):
-const G20_RIM_HUB_NODES = [225, 226, 227, 229, 230, 231, 221, 222, 223, 233, 234, 235].map(n => `Object_${n}`);
-
-const nameSet = (arr) => new Set(arr);
-const SET_FRONT = nameSet(G20_FRONT_BUMPER);
-const SET_REAR = nameSet(G20_REAR_BUMPER);
-const SET_HEADLIGHTS = nameSet(G20_HEADLIGHTS);
-const SET_PAINT = nameSet(G20_PAINT_NODES);
-const SET_RIM_HUB = nameSet(G20_RIM_HUB_NODES);
-
-/* Asıl jant/spoke METAL yüzeyi — hub kapağından farklı, ayrı bir mesh.
-   Dosyada 4 teker için de "...t_whs [WHEEL]_0" adlı, TEK BİR paylaşılan
-   metalik malzemeye sahip node'lar var (mat: metallicFactor 0.75,
-   roughnessFactor 0.25 — diğer teker parçaları ~0.05 metalik, yani lastik/
-   disk gibi metal olmayan yüzeyler). Bu node'ların kendi ADLARI zaten
-   tanımlayıcı ("[WHEEL]" içeriyor), jenerik "Object_N" değil — bu yüzden
-   sabit ID yerine doğrudan isim eşleşmesi kullanıyoruz. */
-const isG20RimSurface = (n) => n.includes('[WHEEL]');
-const isG20Rim = (n) => SET_RIM_HUB.has(n) || isG20RimSurface(n);
-
-/* G80 (bmw_m3_g80_2025.glb) tarafındaki gerçek parça isimleri */
-const isG80FrontBumper = (n) => {
-  const s = n.toLowerCase();
-  return s.startsWith('m3g80law_bumper_f') || s.startsWith('compot_bumper') ||
-    s.includes('grille_f_csl') || s.includes('csr2_grille') || s === 'paint_fb_864' || s === 'paint_fenders_866' || s === 'doorhandlelf_a_731' || s === 'paint_doorsfpass_paint_0_472' || s === 'paint_hood_787' || s === 'paint_doorsfdriver_269' || s.startsWith('paint_fb_') ||
-    s.startsWith('for_m3') || s.startsWith('badge_fb') || s.startsWith('chrome_badgefb') || s.startsWith('blackplastic_badge_fb');
-};
-const isG80RearBumper = (n) => {
-  const s = n.toLowerCase();
-  return s.startsWith('paint_rb');
-};
-const isG80Headlight = (n) => n.toLowerCase().startsWith('m4_2024_headlight');
-const isG80Spoiler = (n) => n.toLowerCase().startsWith('wing_a_00') || n.toLowerCase().startsWith('compot_wings');
-const isG80ExteriorPaint = (n) => {
-  const s = n.toLowerCase();
-  if (!(s.startsWith('paint') || s.includes('_paint') || s.includes('carpaint'))) return false;
-  if (s.startsWith('int_') || s.includes('leaher') || s.includes('_seat') || s.startsWith('seat')) return false;
-  return true;
-};
-const isHeadlightBeam = (n) => n.toLowerCase().includes('lowhighbeam');
-
-const PART_DEFS = {
-  frontBumper: { g20: (n) => SET_FRONT.has(n), g80: isG80FrontBumper, label: 'Ön Tampon & Izgara' },
-  rearBumper: { g20: (n) => SET_REAR.has(n), g80: isG80RearBumper, label: 'Arka Tampon' },
-  headlights: { g20: (n) => SET_HEADLIGHTS.has(n), g80: isG80Headlight, label: 'Farlar' },
-};
+const PAINT_METALNESS = 0.55;
+const PAINT_ROUGHNESS = 0.18;
 
 /* =====================================================================
    SAHNE KURULUMU
@@ -214,13 +143,39 @@ function hideLoader() {
 }
 
 /* =====================================================================
-   MODEL YÜKLEME
+   MODEL YÜKLEME / YARDIMCI FONKSİYONLAR
 ===================================================================== */
 const gltfLoader = new GLTFLoader();
-let g20Root = null;       // sahnede o an gösterilen araç (ismi tarihseldir, artık herhangi bir araç olabilir)
-let g80Source = null;     // M3 parça kaynağı, sahneye asla eklenmez
+let targetRoot = null;     // sahnede o an gösterilen (hedef) araç
 let currentVehicleId = null;
 let vehicleManifest = [];
+
+/* Aracın "taban" (zemine değen) Y seviyesini, ham bounding-box'ın en alt
+   noktasından DEĞİL, tüm vertekslerin alt %2'lik diliminden hesaplar.
+   Bazı modellerde gövdenin altında görünmeyen/aykırı bir geometri
+   (gizli çarpışma yüzeyi, kullanılmayan LOD parçası vb.) bulunabiliyor;
+   ham min.y bunu esas alırsa araç olması gerekenden çok daha yukarıda
+   ("havada") görünüyor. Aykırı uçları göz ardı etmek bunu düzeltir. */
+function computeRobustFloorY(root) {
+  root.updateMatrixWorld(true);
+  const ys = [];
+  const v = new THREE.Vector3();
+  root.traverse((obj) => {
+    if (!obj.isMesh || !obj.geometry) return;
+    const pos = obj.geometry.attributes.position;
+    if (!pos) return;
+    const step = Math.max(1, Math.floor(pos.count / 400));
+    for (let i = 0; i < pos.count; i += step) {
+      v.fromBufferAttribute(pos, i);
+      v.applyMatrix4(obj.matrixWorld);
+      ys.push(v.y);
+    }
+  });
+  if (ys.length === 0) return 0;
+  ys.sort((a, b) => a - b);
+  const idx = Math.max(0, Math.floor(ys.length * 0.02));
+  return ys[idx];
+}
 
 function normalizeModel(root) {
   const box = new THREE.Box3().setFromObject(root);
@@ -235,7 +190,8 @@ function normalizeModel(root) {
   box2.getCenter(center);
   root.position.x -= center.x;
   root.position.z -= center.z;
-  root.position.y -= box2.min.y;
+  root.updateMatrixWorld(true);
+  root.position.y -= computeRobustFloorY(root);
 
   root.traverse((obj) => {
     if (obj.isMesh) {
@@ -270,58 +226,10 @@ function disposeObject3D(root) {
   });
 }
 
-/* =====================================================================
-   DÜNYA BOUNDING BOX
-===================================================================== */
 function computeWorldBox(mesh) {
   const geometry = mesh.geometry;
   if (!geometry.boundingBox) geometry.computeBoundingBox();
   return geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld);
-}
-
-function autoFitGroupToBox(group, targetBox) {
-  group.position.set(0, 0, 0);
-  group.rotation.set(0, 0, 0);
-  group.scale.set(1, 1, 1);
-  group.updateMatrixWorld(true);
-
-  const targetSphere = new THREE.Sphere();
-  targetBox.getBoundingSphere(targetSphere);
-
-  const srcBox = new THREE.Box3().setFromObject(group);
-  const srcSphere = new THREE.Sphere();
-  srcBox.getBoundingSphere(srcSphere);
-
-  const scale = srcSphere.radius > 0 ? targetSphere.radius / srcSphere.radius : 1;
-  group.scale.setScalar(scale);
-  group.updateMatrixWorld(true);
-
-  const box2 = new THREE.Box3().setFromObject(group);
-  const center2 = new THREE.Vector3();
-  box2.getCenter(center2);
-  const delta = new THREE.Vector3().subVectors(targetSphere.center, center2);
-  group.position.add(delta);
-}
-
-function nameMatchesChain(obj, predicate) {
-  let node = obj;
-  while (node) {
-    if (node.name && predicate(node.name)) return true;
-    node = node.parent;
-  }
-  return false;
-}
-
-function collectByPredicate(root, predicate) {
-  const result = [];
-  root.traverse((obj) => { if (obj.isMesh && nameMatchesChain(obj, predicate)) result.push(obj); });
-  return result;
-}
-
-function unionWorldBox(meshes) {
-  const box = new THREE.Box3();
-  meshes.forEach((m) => box.union(computeWorldBox(m)));
-  return box;
 }
 
 function uniqueMaterials(meshes) {
@@ -333,38 +241,9 @@ function uniqueMaterials(meshes) {
   return [...set];
 }
 
-function buildDetachedGroup(sourceRoot, predicate) {
-  const group = new THREE.Group();
-  sourceRoot.updateMatrixWorld(true);
-  sourceRoot.traverse((obj) => {
-    if (obj.isMesh && nameMatchesChain(obj, predicate)) {
-      const clone = obj.clone();
-      clone.matrix.copy(obj.matrixWorld);
-      clone.matrix.decompose(clone.position, clone.quaternion, clone.scale);
-      clone.matrixAutoUpdate = true;
-      clone.castShadow = true;
-      clone.receiveShadow = true;
-
-      let wrapper = clone;
-      let anc = obj.parent;
-      while (anc && anc !== sourceRoot) {
-        if (anc.name) {
-          const named = new THREE.Group();
-          named.name = anc.name;
-          named.add(wrapper);
-          wrapper = named;
-        }
-        anc = anc.parent;
-      }
-      group.add(wrapper);
-    }
-  });
-  return group;
-}
-
 /* =====================================================================
    ARAÇ SEÇİMİ (models/manifest.json okuyup dropdown'u doldurur,
-   seçilen aracı sahneye yükler; M3 özellikleri yalnızca G20'de aktif)
+   seçilen aracı sahneye yükler)
 ===================================================================== */
 async function loadVehicleManifest() {
   try {
@@ -373,8 +252,8 @@ async function loadVehicleManifest() {
     const data = await res.json();
     return Array.isArray(data.vehicles) ? data.vehicles : [];
   } catch (err) {
-    console.warn('models/manifest.json okunamadı, sadece G20 kullanılacak:', err);
-    return [{ id: 'g20', label: 'BMW G20 330i', file: 'g20_330i.glb', default: true }];
+    console.warn('models/manifest.json okunamadı:', err);
+    return [];
   }
 }
 
@@ -391,49 +270,44 @@ function populateVehicleSelect(vehicles) {
   if (def) select.value = def.id;
 }
 
-function setG20FeaturesEnabled(enabled) {
-  const wrap = document.getElementById('g20OnlyFeatures');
-  const note = document.getElementById('vehicleNote');
-  wrap.classList.toggle('is-locked', !enabled);
-  note.style.display = enabled ? 'none' : 'block';
-}
-
-/* Sahnedeki mevcut aracı ve ona bağlı tüm M3/boya/jant/kaplama durumunu
-   temizler — çünkü bunların hepsi ÖNCEKİ aracın mesh isimlerine bağlıydı. */
+/* Sahnedeki mevcut aracı ve ona bağlı tüm parça/boya/jant/far durumunu
+   temizler — çünkü bunların hepsi ÖNCEKİ aracın mesh'lerine bağlıydı. */
 function teardownCurrentVehicle() {
-  if (g20Root) {
-    scene.remove(g20Root);
-    disposeObject3D(g20Root);
-    g20Root = null;
+  if (targetRoot) {
+    scene.remove(targetRoot);
+    disposeObject3D(targetRoot);
+    targetRoot = null;
   }
-  Object.values(partState).forEach((st) => {
-    if (st.g80Group) { scene.remove(st.g80Group); }
-  });
-  Object.keys(partState).forEach((k) => delete partState[k]);
 
-  if (spoilerGroup) { scene.remove(spoilerGroup); spoilerGroup = null; }
-
-  headlightPointLights.forEach((l) => scene.remove(l));
-  headlightPointLights.length = 0;
-
-  if (state.wrapTexture) { state.wrapTexture.dispose(); state.wrapTexture = null; }
-  state.wrapFileName = null;
-  state.wrapOffset.set(0, 0, 0);
-  state.rim = null; state.rimName = null;
-  document.querySelectorAll('#rimSwatches .swatch, #paintSwatches .swatch').forEach((s) => s.classList.remove('is-active'));
-  const wpw = document.getElementById('wrapPreviewWrap'); if (wpw) wpw.style.display = 'none';
-  const wr = document.getElementById('wrapRemove'); if (wr) wr.style.display = 'none';
-  const wsw = document.getElementById('wrapScaleWrap'); if (wsw) wsw.style.display = 'none';
-  document.querySelectorAll('#partFrontBumper, #partRearBumper, #partHeadlights, #partSpoiler').forEach((el) => { el.checked = false; });
-  transformControls.detach();
-
-  // Genel Parça Transplantı: hedef değiştiğinde tüm özel tanımlar geçersiz olur
   Object.values(customParts).forEach((p) => { if (p.group) { scene.remove(p.group); disposeObject3D(p.group); } });
   Object.keys(customParts).forEach((k) => delete customParts[k]);
   Object.values(partHelpers).forEach((h) => scene.remove(h));
   Object.keys(partHelpers).forEach((k) => delete partHelpers[k]);
+  if (partDrag && partDrag.group) { scene.remove(partDrag.group); disposeObject3D(partDrag.group); }
+  partDrag = null;
+
+  headlightPointLights.forEach((l) => scene.remove(l));
+  headlightPointLights.length = 0;
+
+  state.paint = null; state.paintName = null;
+  state.rim = null; state.rimName = null;
+  state.lights = false;
+  tagState.body.length = 0;
+  tagState.rim.length = 0;
+  tagState.headlight.length = 0;
+  updateTagStatusLabels();
+  document.querySelectorAll('#rimSwatches .swatch, #paintSwatches .swatch').forEach((s) => s.classList.remove('is-active'));
+  const lightsToggle = document.getElementById('toggleLights'); if (lightsToggle) lightsToggle.checked = false;
+
+  controls.enabled = true;
+  renderer.domElement.style.cursor = dragDropModeOn ? 'grab' : '';
   cancelPickMode();
+  cancelTagMode();
+  cancelTargetHideMode(false);
+  transformControls.detach();
   renderCustomPartsList();
+  refreshCalibOptions();
+  updateHud();
 }
 
 async function loadVehicle(vehicleEntry) {
@@ -441,32 +315,17 @@ async function loadVehicle(vehicleEntry) {
   teardownCurrentVehicle();
 
   const root = await loadGLTF(`models/${vehicleEntry.file}`, (xhr) => { if (xhr.total) updateLoader(xhr.loaded / xhr.total); });
-  g20Root = normalizeModel(root);
-  baseGroundY = g20Root.position.y;
+  targetRoot = normalizeModel(root);
+  baseGroundY = targetRoot.position.y;
   const heightSlider = document.getElementById('heightAdjust');
   const initialOffset = parseFloat(heightSlider.value) || 0;
-  g20Root.position.y = baseGroundY + initialOffset;
-  scene.add(g20Root);
+  targetRoot.position.y = baseGroundY + initialOffset;
+  scene.add(targetRoot);
   hideLoader();
-  frameCarInView(g20Root);
+  frameCarInView(targetRoot);
 
   currentVehicleId = vehicleEntry.id;
   document.getElementById('hudVehicle').textContent = vehicleEntry.label || vehicleEntry.id;
-
-  const isG20 = vehicleEntry.id === 'g20';
-  setG20FeaturesEnabled(isG20);
-
-  if (isG20) {
-    const defaultPaint = PAINT_COLORS[0];
-    state.paint = defaultPaint.hex;
-    state.paintName = defaultPaint.name;
-    applyPaint();
-    const firstSwatch = document.querySelector('#paintSwatches .swatch');
-    if (firstSwatch) firstSwatch.classList.add('is-active');
-  } else {
-    state.paint = null;
-    state.paintName = null;
-  }
 
   updateHud();
 }
@@ -479,13 +338,13 @@ document.getElementById('vehicleSelect').addEventListener('change', (e) => {
 /* =====================================================================
    PARÇA SÖKÜP TAKMA — herhangi bir araçtan (kaynak), tıklayarak seçilen
    yüzeyleri çıkarıp o an sahnedeki hedef araca ekler. Otomatik hizalama
-   YAPMAZ — parça, hedefin yanına kabaca yerleştirilir ve kullanıcı mevcut
+   YAPMAZ — parça, hedefin yanına kabaca yerleştirilir ve kullanıcı
    Kalibrasyon Modu gizmosuyla (Taşı/Döndür/Ölçek) kendi sürükleyip yerine
    oturtur. Sabit node ID'lerine bağlı değildir; manifest.json'a eklenen
    HERHANGİ bir araç için çalışır.
 ===================================================================== */
 const customParts = {}; // ad -> { donorVehicleId, donorMeshes:[], group, installed }
-const partHelpers = {}; // ad -> THREE.BoxHelper (her zaman görünen teşhis çerçevesi)
+const partHelpers = {}; // ad -> THREE.BoxHelper (gelecekte kullanmak isterseniz)
 let donorRoot = null;
 let donorVehicleId = null;
 let pickMode = null; // null | { name }
@@ -506,8 +365,13 @@ function setMeshHighlighted(mesh, on) {
     delete mesh.userData.pickOrigMaterial;
   }
 }
+function isDescendantOf(obj, ancestor) {
+  let n = obj;
+  while (n) { if (n === ancestor) return true; n = n.parent; }
+  return false;
+}
 function clearAllHighlights() {
-  [g20Root, donorRoot].forEach((root) => {
+  [targetRoot, donorRoot].forEach((root) => {
     if (!root) return;
     root.traverse((o) => { if (o.isMesh && o.userData.pickOrigMaterial) setMeshHighlighted(o, false); });
   });
@@ -533,8 +397,8 @@ async function ensureDonorLoaded(vehicleId) {
 /* Kaynak aracı hedefin HEMEN SAĞINA, aynı derinlik hizasına yerleştirir —
    ikisi de aynı sahnede, aynı anda, yan yana görünür (sayfa değişmez). */
 function positionDonorNextToTarget() {
-  if (!donorRoot || !g20Root) return;
-  const targetBox = new THREE.Box3().setFromObject(g20Root);
+  if (!donorRoot || !targetRoot) return;
+  const targetBox = new THREE.Box3().setFromObject(targetRoot);
   const donorBox = new THREE.Box3().setFromObject(donorRoot);
   const donorSize = new THREE.Vector3();
   donorBox.getSize(donorSize);
@@ -553,7 +417,7 @@ function positionDonorNextToTarget() {
    kapsayacak şekilde kamerayı çerçeveler. */
 function frameSceneInView() {
   const box = new THREE.Box3();
-  if (g20Root) box.union(new THREE.Box3().setFromObject(g20Root));
+  if (targetRoot) box.union(new THREE.Box3().setFromObject(targetRoot));
   if (donorRoot && donorRoot.visible) box.union(new THREE.Box3().setFromObject(donorRoot));
   if (box.isEmpty()) return;
   frameBoxInView(box);
@@ -561,21 +425,18 @@ function frameSceneInView() {
 
 function showDonorInViewport() {
   if (!donorRoot) return;
-  // Hem hedef hem donör aracı kapsayacak şekilde kamerayı ayarlar
   frameSceneInView();
 }
 
 function showTargetInViewport() {
-  // Seçim modu bittiğinde donör aracı sahneden temizler veya gizler, kamerayı ana araca odaklar
+  // Seçim modu bittiğinde donör aracı sahneden temizler, kamerayı ana araca odaklar
   if (donorRoot) {
     scene.remove(donorRoot);
     disposeObject3D(donorRoot);
     donorRoot = null;
     donorVehicleId = null;
   }
-  if (g20Root) {
-    frameCarInView(g20Root);
-  }
+  if (targetRoot) frameCarInView(targetRoot);
 }
 
 function renderDonorMeshList(filterText) {
@@ -628,34 +489,236 @@ function cancelPickMode() {
   document.getElementById('donorMeshListWrap').style.display = 'none';
   showTargetInViewport();
 }
+document.getElementById('donorVehicleSelect').addEventListener('change', async (e) => {
+  await ensureDonorLoaded(e.target.value);
+  frameSceneInView();
+});
+
 document.getElementById('pickModeCancel').addEventListener('click', cancelPickMode);
 
+/* =====================================================================
+   HEDEFTEKİ ESKİ PARÇAYI SÖKME
+   Yeni bir parça hedef araca eklendikten hemen sonra devreye girer:
+   kullanıcı hedef aracın ESKİ (kendi) parçasını oluşturan yüzeylere
+   tıklar, o yüzeyler gizlenir ("sökülür") — yeni parçanın yerini net
+   görebilmesi için. İsterse adımı atlayabilir.
+===================================================================== */
+let targetHideMode = null; // null | { name }
+let pendingHideMeshes = [];
+
+function openCalibrationFor(name) {
+  document.getElementById('calibEnable').checked = true;
+  document.getElementById('calibControls').style.display = 'block';
+  refreshCalibOptions();
+  const select = document.getElementById('calibPartSelect');
+  select.value = 'custom:' + name;
+  onCalibPartChange();
+}
+
+function beginTargetHideMode(name) {
+  if (!targetRoot) { openCalibrationFor(name); return; }
+  targetHideMode = { name };
+  pendingHideMeshes = [];
+  const banner = document.getElementById('hideModeBanner');
+  banner.style.display = 'block';
+  banner.textContent = `"${name}" hedefe eklendi — hedef araçta ESKİ parçayı oluşturan yüzeylere tıklayın (sökülür). İsterseniz atlayın.`;
+  document.getElementById('hideModeFinish').style.display = 'block';
+  document.getElementById('hideModeSkip').style.display = 'block';
+}
+
+function cancelTargetHideMode(restoreVisibility) {
+  if (!targetHideMode) return;
+  if (restoreVisibility) pendingHideMeshes.forEach((m) => { m.visible = true; });
+  document.getElementById('hideModeBanner').style.display = 'none';
+  document.getElementById('hideModeFinish').style.display = 'none';
+  document.getElementById('hideModeSkip').style.display = 'none';
+  targetHideMode = null;
+  pendingHideMeshes = [];
+}
+
+function finishTargetHideMode() {
+  if (!targetHideMode) return;
+  const name = targetHideMode.name;
+  if (customParts[name]) customParts[name].hiddenTargetMeshes = pendingHideMeshes.slice();
+  document.getElementById('hideModeBanner').style.display = 'none';
+  document.getElementById('hideModeFinish').style.display = 'none';
+  document.getElementById('hideModeSkip').style.display = 'none';
+  targetHideMode = null;
+  pendingHideMeshes = [];
+  openCalibrationFor(name);
+}
+document.getElementById('hideModeFinish').addEventListener('click', finishTargetHideMode);
+document.getElementById('hideModeSkip').addEventListener('click', () => {
+  const name = targetHideMode ? targetHideMode.name : null;
+  cancelTargetHideMode(true);
+  if (name) openCalibrationFor(name);
+});
+
 renderer.domElement.addEventListener('click', (e) => {
-  if (!pickMode) return;
+  if (suppressNextClick) return; // az önce sürükle-bırak bitti, bu click seçim yapmasın
   const rect = renderer.domElement.getBoundingClientRect();
   pickMouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
   pickMouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
   raycaster.setFromCamera(pickMouse, camera);
-  if (!donorRoot) return;
-  const hits = raycaster.intersectObject(donorRoot, true);
-  if (hits.length === 0) return;
-  const mesh = hits[0].object;
-  if (!mesh.isMesh) return;
-  const idx = pendingDonorMeshes.indexOf(mesh);
-  if (idx >= 0) { pendingDonorMeshes.splice(idx, 1); setMeshHighlighted(mesh, false); }
-  else { pendingDonorMeshes.push(mesh); setMeshHighlighted(mesh, true); }
-  renderDonorMeshList(document.getElementById('donorMeshSearch').value);
+
+  if (pickMode) {
+    if (!donorRoot) return;
+    const hits = raycaster.intersectObject(donorRoot, true);
+    if (hits.length === 0) return;
+    const mesh = hits[0].object;
+    if (!mesh.isMesh) return;
+    const idx = pendingDonorMeshes.indexOf(mesh);
+    if (idx >= 0) { pendingDonorMeshes.splice(idx, 1); setMeshHighlighted(mesh, false); }
+    else { pendingDonorMeshes.push(mesh); setMeshHighlighted(mesh, true); }
+    renderDonorMeshList(document.getElementById('donorMeshSearch').value);
+    return;
+  }
+
+  if (targetHideMode) {
+    if (!targetRoot) return;
+    const part = customParts[targetHideMode.name];
+    const newGroup = part ? part.group : null;
+    const hits = raycaster.intersectObject(targetRoot, true);
+    const hit = hits.find((h) => !(newGroup && isDescendantOf(h.object, newGroup)));
+    if (!hit) return;
+    const mesh = hit.object;
+    if (!mesh.isMesh) return;
+    const idx = pendingHideMeshes.indexOf(mesh);
+    if (idx >= 0) { mesh.visible = true; pendingHideMeshes.splice(idx, 1); }
+    else { mesh.visible = false; pendingHideMeshes.push(mesh); }
+    return;
+  }
+
+  if (activeTagCategory) {
+    if (!targetRoot) return;
+    const hits = raycaster.intersectObject(targetRoot, true);
+    if (hits.length === 0) return;
+    const mesh = hits[0].object;
+    if (!mesh.isMesh) return;
+    const idx = pendingTagMeshes.indexOf(mesh);
+    if (idx >= 0) { pendingTagMeshes.splice(idx, 1); setMeshHighlighted(mesh, false); }
+    else { pendingTagMeshes.push(mesh); setMeshHighlighted(mesh, true); }
+    updateTagBannerCount();
+  }
 });
 
+/* =====================================================================
+   SÜRÜKLE-BIRAK PARÇA SÖKME
+   Kaynak (donör) araçtaki bir mesh'e basılı tutup çekince parça yerinden
+   "sökülür" (donörde gizlenir, kopyası imlecinizi takip eder); hedef aracın
+   üzerine bırakınca oraya takılır ve kalibrasyon gizmosu otomatik açılır.
+===================================================================== */
+let dragDropModeOn = document.getElementById('dragDropMode').checked;
+renderer.domElement.style.cursor = dragDropModeOn ? 'grab' : '';
+let partDrag = null;        // { started, sourceMesh, group, plane, lastPoint, startX, startY }
+let suppressNextClick = false; // sürükleme bittikten sonra gelen 'click' seçim yapmasın
+const _dragPlane = new THREE.Plane();
+const _dragPoint = new THREE.Vector3();
+const _camDir = new THREE.Vector3();
+let dragPartCounter = 0;
+
+document.getElementById('dragDropMode').addEventListener('change', async (e) => {
+  dragDropModeOn = e.target.checked;
+  document.getElementById('dragDropHint').style.display = dragDropModeOn ? 'block' : 'none';
+  renderer.domElement.style.cursor = dragDropModeOn ? 'grab' : '';
+  if (dragDropModeOn) {
+    const donorSelect = document.getElementById('donorVehicleSelect');
+    await ensureDonorLoaded(donorSelect.value);
+    frameSceneInView();
+  }
+});
+
+function setPointerFromEvent(e) {
+  const rect = renderer.domElement.getBoundingClientRect();
+  pickMouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  pickMouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(pickMouse, camera);
+}
+
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  if (!dragDropModeOn || !donorRoot || e.button !== 0) return;
+  setPointerFromEvent(e);
+  const hits = raycaster.intersectObject(donorRoot, true);
+  if (hits.length === 0) return; // boş alan: kamera kontrolü normal çalışsın
+  const mesh = hits[0].object;
+  if (!mesh.isMesh) return;
+  // Henüz sökme yok — kullanıcı gerçekten ÇEKERSE (eşik aşılırsa) başlayacak.
+  partDrag = {
+    started: false,
+    sourceMesh: mesh,
+    group: null,
+    hitPoint: hits[0].point.clone(),
+    lastPoint: hits[0].point.clone(),
+    startX: e.clientX,
+    startY: e.clientY,
+  };
+});
+
+renderer.domElement.addEventListener('pointermove', (e) => {
+  if (!partDrag) return;
+
+  if (!partDrag.started) {
+    const moved = Math.hypot(e.clientX - partDrag.startX, e.clientY - partDrag.startY);
+    if (moved < 6) return; // ufak titreme: daha sürükleme sayma
+    // SÖKME BAŞLIYOR
+    const mesh = partDrag.sourceMesh;
+    const group = buildDetachedGroupFromMeshes([mesh], donorRoot);
+    if (group.children.length === 0) { partDrag = null; return; } // örn. tamamen saydam camdı
+    normalizeCustomPartMaterials(group);
+    scene.add(group);
+    mesh.visible = false; // donörden gerçekten "sökülmüş" görünsün
+    controls.enabled = false;
+    renderer.domElement.style.cursor = 'grabbing';
+    try { renderer.domElement.setPointerCapture(e.pointerId); } catch (err) {}
+
+    camera.getWorldDirection(_camDir);
+    _dragPlane.setFromNormalAndCoplanarPoint(_camDir, partDrag.hitPoint);
+
+    partDrag.group = group;
+    partDrag.started = true;
+  }
+
+  setPointerFromEvent(e);
+  if (!raycaster.ray.intersectPlane(_dragPlane, _dragPoint)) return;
+  const delta = new THREE.Vector3().subVectors(_dragPoint, partDrag.lastPoint);
+  partDrag.group.position.add(delta);
+  partDrag.lastPoint.copy(_dragPoint);
+});
+
+function finishPartDrag(e) {
+  if (!partDrag) return;
+  const drag = partDrag;
+  partDrag = null;
+
+  if (!drag.started) return; // sürüklenmedi, normal tıklama olarak devam etsin
+
+  suppressNextClick = true;
+  setTimeout(() => { suppressNextClick = false; }, 0);
+  controls.enabled = true;
+  renderer.domElement.style.cursor = dragDropModeOn ? 'grab' : '';
+  try { renderer.domElement.releasePointerCapture(e.pointerId); } catch (err) {}
+
+  const group = drag.group;
+  targetRoot.attach(group);
+  ensurePartNearTarget(group);
+
+  dragPartCounter += 1;
+  let name = (drag.sourceMesh.name || 'Parça').slice(0, 28);
+  if (customParts[name]) name = `${name} (${dragPartCounter})`;
+
+  customParts[name] = { donorVehicleId, donorMeshes: [drag.sourceMesh], group, installed: true };
+
+  renderCustomPartsList();
+  refreshCalibOptions();
+  updateHud();
+
+  beginTargetHideMode(name);
+}
+renderer.domElement.addEventListener('pointerup', finishPartDrag);
+renderer.domElement.addEventListener('pointercancel', finishPartDrag);
+
 /* Skinli (kemikli) bir mesh'in vertekslerini GÜNCEL poza göre dünya-uzayına
-   "pişirir" (bake) ve statik (kemiksiz) yeni bir geometri döndürür. Sadece
-   temel/stabil Three.js özelliklerini kullanır (skeleton.bones, boneInverses,
-   bindMatrix) — üst seviye kolaylık fonksiyonlarına (daha önce bizi yanıltan
-   boneTransform/applyBoneTransform gibi) bağımlı DEĞİLDİR. Formül, Three.js'in
-   kendi skinning shader'ıyla birebir aynıdır:
-     dünya konumu = mesh.matrixWorld * bindMatrixInverse *
-                    Σ( ağırlık_i * (kemik_i.matrixWorld * kemikTersi_i) * bindMatrix * yerelKonum )
-*/
+   "pişirir" (bake) ve statik (kemiksiz) yeni bir geometri döndürür. */
 function bakeSkinnedGeometryToWorldSpace(mesh) {
   const geom = mesh.geometry;
   const posAttr = geom.attributes.position;
@@ -666,7 +729,7 @@ function bakeSkinnedGeometryToWorldSpace(mesh) {
   const bindMatrix = mesh.bindMatrix;
   const bindMatrixInverse = mesh.bindMatrixInverse;
 
-  if (!skinIndexAttr || !skinWeightAttr) return geom.clone().applyMatrix4 ? geom.clone() : geom; // güvenlik
+  if (!skinIndexAttr || !skinWeightAttr) return geom.clone();
 
   const count = posAttr.count;
   const worldPositions = new Float32Array(count * 3);
@@ -714,14 +777,10 @@ function buildDetachedGroupFromMeshes(meshList, sourceRoot) {
     const material = obj.userData.pickOrigMaterial || obj.material; // vurgulanmamış orijinal malzeme
     const matCheck = Array.isArray(material) ? material[0] : material;
     if (matCheck && matCheck.transparent && matCheck.opacity < 0.02) {
-      console.warn(`[parça yerleştirme] "${obj.name || '(isimsiz)'}" mesh'i tamamen saydam (opacity≈0) olduğu için atlandı — muhtemelen cam/pencere yüzeyiydi, yanlışlıkla seçilmiş olabilir.`);
-      return; // bu mesh'i gruba dahil etme
+      console.warn(`[parça yerleştirme] "${obj.name || '(isimsiz)'}" mesh'i tamamen saydam olduğu için atlandı.`);
+      return;
     }
     if (obj.isSkinnedMesh) {
-      // Skinli mesh: vertekslerini şu anki poza göre dünya-uzayına pişirip
-      // düz (kemiksiz) bir THREE.Mesh olarak, IDENTITY transform ile ekle —
-      // geometri zaten dünya-uzayında olduğu için ekstra pozisyon/döndürme/
-      // ölçek uygulamaya gerek yok.
       const worldGeom = bakeSkinnedGeometryToWorldSpace(obj);
       const flat = new THREE.Mesh(worldGeom, material);
       flat.castShadow = true;
@@ -743,10 +802,33 @@ function buildDetachedGroupFromMeshes(meshList, sourceRoot) {
 }
 
 /* Parçayı hedefin yanına KABACA yerleştirir (otomatik hizalama yapmaz) —
-   hedef aracın genel boyutuna oranlı bir başlangıç ölçeği ve tavan üstünde
-   bir konum verir; kesin yeri kullanıcı gizmo ile kendi sürükler. */
+   kesin yeri kullanıcı gizmo ile kendi sürükler. */
+/* Parça, herhangi bir hesaplama hatası yüzünden hedeften anormal derecede
+   uzakta kalırsa (örn. sahnenin ortasında, arabadan kopuk halde) otomatik
+   olarak hedefin yanına geri çeker. Sürükle-bırak ile bırakılan parçalar
+   zaten kullanıcının bıraktığı yerde kaldığı için normalde devreye girmez;
+   bu sadece bir güvenlik ağı. */
+function ensurePartNearTarget(group) {
+  if (!targetRoot) return;
+  const targetBox = new THREE.Box3().setFromObject(targetRoot);
+  if (targetBox.isEmpty()) return;
+  const targetSphere = new THREE.Sphere();
+  targetBox.getBoundingSphere(targetSphere);
+
+  const groupBox = new THREE.Box3().setFromObject(group);
+  if (groupBox.isEmpty()) return;
+  const groupCenter = groupBox.getCenter(new THREE.Vector3());
+  const dist = groupCenter.distanceTo(targetSphere.center);
+  const maxAllowed = targetSphere.radius * 2.5;
+
+  if (!Number.isFinite(dist) || dist > maxAllowed) {
+    console.warn('[parça yerleştirme] parça hedeften çok uzakta kaldı, hedefin yanına yeniden konumlandırıldı.');
+    roughPlaceNearTarget(group);
+  }
+}
+
 function roughPlaceNearTarget(group) {
-  const targetBox = new THREE.Box3().setFromObject(g20Root);
+  const targetBox = new THREE.Box3().setFromObject(targetRoot);
   const targetSphere = new THREE.Sphere();
   targetBox.getBoundingSphere(targetSphere);
 
@@ -754,13 +836,11 @@ function roughPlaceNearTarget(group) {
   const srcSphere = new THREE.Sphere();
   srcBox.getBoundingSphere(srcSphere);
 
-  const hasSkinned = group.children.some((c) => c.isSkinnedMesh);
   let scale;
   if (srcSphere.radius > 0 && Number.isFinite(srcSphere.radius)) {
     scale = (targetSphere.radius * 0.35) / srcSphere.radius;
   } else {
     scale = 1;
-    console.warn('[parça yerleştirme] kaynak parçanın boyutu hesaplanamadı (yarıçap: ' + srcSphere.radius + '), ölçek 1 olarak bırakıldı — parça çok küçük/büyük görünebilir, Ölçek modundan elle ayarlayın.');
   }
   group.scale.setScalar(scale);
   group.updateMatrixWorld(true);
@@ -775,13 +855,6 @@ function roughPlaceNearTarget(group) {
   );
   const delta = new THREE.Vector3().subVectors(dropPos, center2);
   group.position.add(delta);
-
-  console.log(
-    `[parça yerleştirme] mesh sayısı: ${group.children.length}${hasSkinned ? ' (İÇLERİNDE SKİNLİ/KEMİKLİ MESH VAR — boyut/konum hatalı olabilir)' : ''}\n` +
-    `  hedef araç yarıçapı: ${targetSphere.radius.toFixed(4)}\n` +
-    `  kaynak parça yarıçapı (ölçeksiz): ${srcSphere.radius.toFixed(4)}\n` +
-    `  uygulanan ölçek: ${scale.toFixed(4)} | son konum: (${group.position.x.toFixed(3)}, ${group.position.y.toFixed(3)}, ${group.position.z.toFixed(3)})`
-  );
 }
 
 /* Kaynak araçtan gelen malzeme çok koyu/siyaha yakınsa (veya sahne ışığı o
@@ -789,30 +862,95 @@ function roughPlaceNearTarget(group) {
    Bu yüzden yeni eklenen her özel parçanın malzemesini (donörün paylaşılan
    malzemesini bozmamak için KLONLAYARAK) makul, görünür bir varsayılana
    normalize ediyoruz. */
+/* Bir dokudan (texture) ortalama bir renk örnekler. Modern araç modellerinde
+   asıl görünen renk genelde malzemenin "color" değerinde değil, bir dokuda
+   saklanır (o zaman color faktörü çoğunlukla düz beyaz/krem olur). Dokuyu
+   doğrudan yeni malzemeye BAĞLAMIYORUZ (bazı modellerde bu render'ı bozup
+   parçayı görünmez yapıyordu) — sadece ondan temsili tek bir renk çıkarıyoruz. */
+function sampleAverageColorFromTexture(texture) {
+  try {
+    const image = texture && texture.image;
+    if (!image || !image.width || !image.height) return null;
+    const w = Math.min(image.width, 32);
+    const h = Math.min(image.height, 32);
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(image, 0, 0, w, h);
+    const data = ctx.getImageData(0, 0, w, h).data;
+    let r = 0, g = 0, b = 0, count = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] < 10) continue; // saydam pikselleri sayma
+      r += data[i]; g += data[i + 1]; b += data[i + 2]; count++;
+    }
+    if (count === 0) return null;
+    const c = new THREE.Color(r / count / 255, g / count / 255, b / count / 255);
+    c.convertSRGBToLinear();
+    return c;
+  } catch (err) {
+    console.warn('[parça yerleştirme] doku renk örneklemesi başarısız, malzeme rengine geri dönüldü:', err);
+    return null;
+  }
+}
+
 function normalizeCustomPartMaterials(group) {
   group.traverse((obj) => {
     if (!obj.isMesh) return;
     obj.visible = true;
-    obj.frustumCulled = false; // kamera hesaplamasıyla yanlışlıkla "görünmüyor" sayılmasın diye tamamen kapat
-    obj.renderOrder = 500; // her zaman geç (üstte) çizilsin, başka bir şeyin arkasında kalmasın
+    obj.frustumCulled = false;
+    obj.renderOrder = 500;
     if (obj.geometry) {
-      obj.geometry.computeVertexNormals(); // her zaman yeniden hesapla — eski/bozuk normal ışıklandırmayı bozup mesh'i karanlık/görünmez yapabiliyordu
-      if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
-      const s = new THREE.Vector3();
-      obj.geometry.boundingBox.getSize(s);
-      console.log(`[parça yerleştirme] "${obj.name || '(isimsiz)'}" yerel geometri boyutu (x,y,z): (${s.x.toFixed(4)}, ${s.y.toFixed(4)}, ${s.z.toFixed(4)})`);
+      obj.geometry.computeVertexNormals();
     }
-    // Işıktan/ortam yansımasından etkilenmeyen (MeshBasicMaterial) ama
-    // KAYNAK PARÇANIN KENDİ RENGİNİ koruyan bir malzeme. NOT: dokuyu (map)
-    // KASITLI OLARAK kullanmıyoruz — bazı kaynak araçların (Fiat Egea, Honda)
-    // doku verisi yeni malzemeye aktarılınca render'ı tamamen bozup mesh'i
-    // görünmez yapıyordu (BMW/G20 dokularında bu sorun yoktu). Sadece renk
-    // her zaman güvenli.
     const origMat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
-    obj.material = new THREE.MeshBasicMaterial({
-      color: origMat && origMat.color ? origMat.color.clone() : 0xc7cbd0,
+    const hasUv = !!(obj.geometry && obj.geometry.attributes && obj.geometry.attributes.uv);
+    const origMap = origMat && origMat.map;
+
+    let color = (!hasUv || !origMap) && origMap ? sampleAverageColorFromTexture(origMap) : null;
+    if (!color) color = origMat && origMat.color ? origMat.color.clone() : new THREE.Color(0xc7cbd0);
+    // Çok koyu (siyaha yakın) renkler siyah stüdyo arka planıyla karışıp
+    // "görünmüyor" izlenimi verebiliyor — asgari bir parlaklık garantiliyoruz.
+    const hsl = { h: 0, s: 0, l: 0 };
+    color.getHSL(hsl);
+    if (hsl.l < 0.16) color.setHSL(hsl.h, Math.max(hsl.s, 0.05), 0.3);
+
+    const matOptions = {
+      color,
+      metalness: origMat && 'metalness' in origMat ? origMat.metalness : 0.4,
+      roughness: origMat && 'roughness' in origMat ? origMat.roughness : 0.5,
       side: THREE.DoubleSide,
-    });
+      // Kaynaktaki saydamlık/alfa-kesme (örn. ızgara kafesi, cam) ayarlarını
+      // KASITLI OLARAK almıyoruz — bu, daha önce bazı parçaların tamamen
+      // görünmez render olmasına sebep oluyordu. Her zaman opak çiziyoruz.
+      transparent: false,
+      opacity: 1,
+      alphaTest: 0,
+      // Hedefteki eski parça henüz sökülmediyse iki yüzey aynı derinlikte
+      // çakışıp normal render'da birbirini gizleyebiliyor ("z-fighting");
+      // polygonOffset yeni parçaya küçük bir öncelik verir.
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4,
+    };
+
+    if (hasUv && origMap) {
+      try {
+        const map = origMap.clone();
+        map.needsUpdate = true;
+        if ('colorSpace' in map) map.colorSpace = THREE.SRGBColorSpace;
+        map.wrapS = origMap.wrapS; map.wrapT = origMap.wrapT;
+        if (origMap.repeat) map.repeat.copy(origMap.repeat);
+        if (origMap.offset) map.offset.copy(origMap.offset);
+        if (origMap.center) map.center.copy(origMap.center);
+        map.rotation = origMap.rotation || 0;
+        matOptions.map = map;
+        matOptions.color = new THREE.Color(0xffffff); // dokunun kendi rengi konuşsun
+      } catch (err) {
+        console.warn('[parça yerleştirme] doku bağlanamadı, düz renge geri dönüldü:', err);
+      }
+    }
+
+    obj.material = new THREE.MeshStandardMaterial(matOptions);
   });
 }
 
@@ -823,7 +961,6 @@ async function finishPartSelection() {
     alert('Önce en az bir yüzeye tıklayarak parçayı seçin.');
     return;
   }
-  console.log(`[parça yerleştirme] seçilen mesh'ler: ` + pendingDonorMeshes.map((m) => `"${m.name || '(isimsiz)'}" (skinli: ${!!m.isSkinnedMesh}, vertex: ${m.geometry ? m.geometry.attributes.position.count : '?'})`).join(', '));
   const group = buildDetachedGroupFromMeshes(pendingDonorMeshes, donorRoot);
   if (group.children.length === 0) {
     alert('Seçtiğiniz yüzey(ler) tamamen saydam (muhtemelen cam/pencere) olduğu için hiçbiri eklenmedi. Lütfen aracın boyalı/katı yüzeyine tıklayın.');
@@ -832,32 +969,15 @@ async function finishPartSelection() {
   scene.add(group);
   normalizeCustomPartMaterials(group);
   roughPlaceNearTarget(group);
-  g20Root.attach(group);
-  frameCarInView(g20Root); // artık g20Root'un çocuğu olan yeni parçayı da kapsayacak şekilde yakınlaştır
-
-  // HER ZAMAN görünen, malzemeden bağımsız kırmızı çerçeve kutusu — parçanın
-  // gerçekten sahnede nerede olduğunu kesin şekilde göstermek için.
-  if (partHelpers[name]) { scene.remove(partHelpers[name]); }
-  const helper = new THREE.BoxHelper(group, 0xff2222);
-  helper.material.depthTest = false;
-  helper.material.transparent = true;
-  helper.renderOrder = 999;
-  scene.add(helper);
-  partHelpers[name] = helper;
+  targetRoot.attach(group);
+  ensurePartNearTarget(group);
+  frameCarInView(targetRoot);
 
   if (customParts[name] && customParts[name].group) {
     scene.remove(customParts[name].group);
     disposeObject3D(customParts[name].group);
   }
   customParts[name] = { donorVehicleId, donorMeshes: pendingDonorMeshes.slice(), group, installed: true };
-
-  console.log(
-    `[parça yerleştirme] son durum → group.visible: ${group.visible}, group.parent === g20Root: ${group.parent === g20Root}\n` +
-    group.children.map((c, i) => {
-      const mat = Array.isArray(c.material) ? c.material[0] : c.material;
-      return `  çocuk ${i}: visible=${c.visible}, geometri vertex=${c.geometry ? c.geometry.attributes.position.count : '?'}, malzeme=${mat ? mat.type : 'YOK'}, malzeme.visible=${mat ? mat.visible : '?'}, opacity=${mat ? mat.opacity : '?'}, transparent=${mat ? mat.transparent : '?'}`;
-    }).join('\n')
-  );
 
   clearAllHighlights();
   pendingDonorMeshes = [];
@@ -872,14 +992,7 @@ async function finishPartSelection() {
   refreshCalibOptions();
   updateHud();
 
-  // Parça sahneye eklendiği an Kalibrasyon Modu'nu açıp bu parçayı seçili
-  // yap — kullanıcı hiçbir ek tıklama yapmadan gizmoyu görüp sürükleyebilsin.
-  document.getElementById('calibEnable').checked = true;
-  document.getElementById('calibControls').style.display = 'block';
-  refreshCalibOptions();
-  const select = document.getElementById('calibPartSelect');
-  select.value = 'custom:' + name;
-  onCalibPartChange();
+  beginTargetHideMode(name);
 }
 document.getElementById('pickModeFinish').addEventListener('click', finishPartSelection);
 
@@ -888,6 +1001,14 @@ function deleteCustomPart(name) {
   if (!part) return;
   if (part.group) { scene.remove(part.group); disposeObject3D(part.group); }
   if (partHelpers[name]) { scene.remove(partHelpers[name]); delete partHelpers[name]; }
+  // Sürükle-bırak ile sökülmüştüyse ve kaynak araç hâlâ sahnedeyse,
+  // donördeki orijinal parçayı geri görünür yap ("geri tak").
+  if (part.donorVehicleId === donorVehicleId && donorRoot && Array.isArray(part.donorMeshes)) {
+    part.donorMeshes.forEach((m) => { if (m && m.isMesh) m.visible = true; });
+  }
+  if (Array.isArray(part.hiddenTargetMeshes)) {
+    part.hiddenTargetMeshes.forEach((m) => { if (m && m.isMesh) m.visible = true; });
+  }
   delete customParts[name];
   renderCustomPartsList();
   refreshCalibOptions();
@@ -899,21 +1020,22 @@ function toggleCustomPartVisibility(name) {
   if (!part || !part.group) return;
   part.installed = !part.installed;
   part.group.visible = part.installed;
+  if (Array.isArray(part.hiddenTargetMeshes)) {
+    part.hiddenTargetMeshes.forEach((m) => { if (m && m.isMesh) m.visible = !part.installed; });
+  }
   if (partHelpers[name]) partHelpers[name].visible = part.installed;
-  if (part.installed) frameCarInView(g20Root);
+  if (part.installed) frameCarInView(targetRoot);
   renderCustomPartsList();
   refreshCalibOptions();
   updateHud();
 }
 
 function refitCustomPart(name) {
-  // Otomatik hizalama olmadığı için "sıfırlama" burada sadece parçayı
-  // hedefin yanına tekrar kabaca yerleştirir (elle ayarlamayı sıfırlar).
   const part = customParts[name];
   if (!part || !part.group) return;
   scene.attach(part.group);
   roughPlaceNearTarget(part.group);
-  g20Root.attach(part.group);
+  targetRoot.attach(part.group);
 }
 
 function renderCustomPartsList() {
@@ -958,237 +1080,101 @@ document.getElementById('customPartBtn').addEventListener('click', () => {
 });
 
 /* =====================================================================
-   PARÇA DEĞİŞTİRME (yalnızca G20 üzerinde çalışır)
+   GÖVDE RENGİ / JANT RENGİ / FARLAR — genel "yüzey işaretleme" sistemi.
+   Her araç modelinin mesh isimleri farklı olduğundan, kullanıcı ilgili
+   yüzeylere BİR KEZ tıklayarak işaretler; sonrasında renk/aç-kapa o
+   işaretli yüzeylere uygulanır. Böylece hiçbir araca özel sabit isim/ID
+   listesine ihtiyaç kalmaz.
 ===================================================================== */
-const partState = {};
-
-async function ensureG80Loaded() {
-  if (g80Source) return g80Source;
-  showLoader('G80 M3 parça kütüphanesi yükleniyor');
-  const root = await loadGLTF(G80_PARTS_PATH, (xhr) => { if (xhr.total) updateLoader(xhr.loaded / xhr.total); });
-  root.updateMatrixWorld(true);
-  g80Source = root;
-  hideLoader();
-  return root;
-}
-
-async function togglePart(key, install) {
-  if (currentVehicleId !== 'g20') return; // güvenlik: bu özellik yalnızca G20'de çalışır
-  const def = PART_DEFS[key];
-  if (!partState[key]) {
-    partState[key] = { installed: false, g20Meshes: collectByPredicate(g20Root, def.g20), g80Group: null };
-  }
-  const st = partState[key];
-
-  if (install) {
-    await ensureG80Loaded();
-    if (!st.g80Group) {
-      const g80Group = buildDetachedGroup(g80Source, def.g80);
-      if (g80Group.children.length === 0) {
-        console.warn(`'${key}' için G80 tarafında eşleşen mesh bulunamadı.`);
-        return;
-      }
-      g20Root.updateMatrixWorld(true);
-      if (st.g20Meshes.length === 0) {
-        console.warn(`'${key}' için G20 tarafında eşleşen mesh bulunamadı — kaldırılacak parça yok.`);
-      }
-      const g20Box = unionWorldBox(st.g20Meshes);
-      const g20SphereDbg = new THREE.Sphere();
-      g20Box.getBoundingSphere(g20SphereDbg);
-
-      scene.add(g80Group);
-      const g80BoxDbg = new THREE.Box3().setFromObject(g80Group);
-      const g80SphereDbg = new THREE.Sphere();
-      g80BoxDbg.getBoundingSphere(g80SphereDbg);
-
-      autoFitGroupToBox(g80Group, g20Box);
-      console.log(
-        `[${key}] G20 eşleşen mesh: ${st.g20Meshes.length} | G80 eşleşen mesh: ${g80Group.children.length}\n` +
-        `  G20 hedef küre → yarıçap: ${g20SphereDbg.radius.toFixed(4)}, merkez: (${g20SphereDbg.center.x.toFixed(3)}, ${g20SphereDbg.center.y.toFixed(3)}, ${g20SphereDbg.center.z.toFixed(3)})\n` +
-        `  G80 kaynak küre (ölçeksiz) → yarıçap: ${g80SphereDbg.radius.toFixed(4)}\n` +
-        `  Uygulanan ölçek: ${g80Group.scale.x.toFixed(4)} | yeni konum: (${g80Group.position.x.toFixed(3)}, ${g80Group.position.y.toFixed(3)}, ${g80Group.position.z.toFixed(3)})`
-      );
-      g20Root.attach(g80Group);
-      applySavedCalibration(key, g80Group);
-
-      applyPaintToGroup(g80Group);
-      st.g80Group = g80Group;
-    }
-    st.g80Group.visible = true;
-    st.g20Meshes.forEach((m) => (m.visible = false));
-    st.installed = true;
-  } else {
-    if (st.g80Group) st.g80Group.visible = false;
-    st.g20Meshes.forEach((m) => (m.visible = true));
-    st.installed = false;
-  }
-  updateHeadlightState();
-  updateHud();
-}
-
-function refitPart(key) {
-  const st = partState[key];
-  if (!st || !st.g80Group) return;
-  g20Root.updateMatrixWorld(true);
-  const g20Box = unionWorldBox(st.g20Meshes);
-  scene.attach(st.g80Group);
-  autoFitGroupToBox(st.g80Group, g20Box);
-  g20Root.attach(st.g80Group);
-}
-
-function refitSpoiler() {
-  if (!spoilerGroup) return;
-  g20Root.updateMatrixWorld(true);
-  const bootMeshes = collectByPredicate(g20Root, (n) => SET_REAR.has(n));
-  const anchorBox = bootMeshes.length ? unionWorldBox(bootMeshes) : new THREE.Box3().setFromObject(g20Root);
-  scene.attach(spoilerGroup);
-  autoFitGroupToBox(spoilerGroup, anchorBox);
-  const anchorSphere = new THREE.Sphere();
-  anchorBox.getBoundingSphere(anchorSphere);
-  const box2 = new THREE.Box3().setFromObject(spoilerGroup);
-  spoilerGroup.position.y += (anchorBox.max.y - box2.max.y) + 0.02;
-  g20Root.attach(spoilerGroup);
-}
-
-let spoilerGroup = null;
-async function toggleSpoiler(install) {
-  if (currentVehicleId !== 'g20') return;
-  if (install) {
-    await ensureG80Loaded();
-    if (!spoilerGroup) {
-      spoilerGroup = buildDetachedGroup(g80Source, isG80Spoiler);
-      if (spoilerGroup.children.length > 0) {
-        g20Root.updateMatrixWorld(true);
-        const bootMeshes = collectByPredicate(g20Root, (n) => SET_REAR.has(n));
-        const anchorBox = bootMeshes.length ? unionWorldBox(bootMeshes) : new THREE.Box3().setFromObject(g20Root);
-
-        scene.add(spoilerGroup);
-        autoFitGroupToBox(spoilerGroup, anchorBox);
-        const box2 = new THREE.Box3().setFromObject(spoilerGroup);
-        spoilerGroup.position.y += (anchorBox.max.y - box2.max.y) + 0.02;
-
-        g20Root.attach(spoilerGroup);
-        applySavedCalibration('spoiler', spoilerGroup);
-        applyPaintToGroup(spoilerGroup, true);
-      }
-    }
-    if (spoilerGroup) spoilerGroup.visible = true;
-  } else if (spoilerGroup) {
-    spoilerGroup.visible = false;
-  }
-  updateHud();
-}
-
-/* =====================================================================
-   BOYA / JANT / FARLAR / ARAÇ KAPLAMA
-===================================================================== */
-const state = { paint: null, paintName: null, rim: null, rimName: null, lights: false, wrapTexture: null, wrapFileName: null, wrapScale: 1, wrapOffset: new THREE.Vector3(0, 0, 0) };
+const state = { paint: null, paintName: null, rim: null, rimName: null, lights: false };
+const tagState = { body: [], rim: [], headlight: [] };
 const headlightPointLights = [];
+let activeTagCategory = null; // null | 'body' | 'rim' | 'headlight'
+let pendingTagMeshes = [];
 
-const PAINT_METALNESS = 0.55;
-const PAINT_ROUGHNESS = 0.18;
+const TAG_DEFS = {
+  body: { btn: 'bodyTagBtn', banner: 'bodyTagBanner', actions: 'bodyTagActions', finish: 'bodyTagFinish', cancel: 'bodyTagCancel', status: 'bodyTagStatus', label: 'Gövde', bannerText: 'Araç gövdesine ait yüzeylere tıklayın (tekrar tıklamak seçimi kaldırır)' },
+  rim: { btn: 'rimTagBtn', banner: 'rimTagBanner', actions: 'rimTagActions', finish: 'rimTagFinish', cancel: 'rimTagCancel', status: 'rimTagStatus', label: 'Jant', bannerText: 'Jant yüzeylerine tıklayın (tekrar tıklamak seçimi kaldırır)' },
+  headlight: { btn: 'headlightTagBtn', banner: 'headlightTagBanner', actions: 'headlightTagActions', finish: 'headlightTagFinish', cancel: 'headlightTagCancel', status: 'headlightTagStatus', label: 'Far', bannerText: 'Far yüzeylerine tıklayın (tekrar tıklamak seçimi kaldırır)' },
+};
 
-/* =====================================================================
-   TRIPLANAR KAPLAMA PROJEKSİYONU
-===================================================================== */
-let wrapBoxMin = new THREE.Vector3(0, 0, 0);
-let wrapBoxSize = new THREE.Vector3(1, 1, 1);
-const wrapMaterials = new Set();
-
-function recomputeWrapBox() {
-  if (!g20Root) return;
-  const box = new THREE.Box3().setFromObject(g20Root);
-  const size = new THREE.Vector3();
-  box.getSize(size);
-  wrapBoxMin.copy(box.min);
-  wrapBoxSize.set(Math.max(size.x, 0.001), Math.max(size.y, 0.001), Math.max(size.z, 0.001));
+function updateTagBannerCount() {
+  if (!activeTagCategory) return;
+  const def = TAG_DEFS[activeTagCategory];
+  document.getElementById(def.banner).textContent = `${def.bannerText} — şu an ${pendingTagMeshes.length} yüzey seçili`;
 }
 
-function ensureTriplanarShader(mat) {
-  if (mat.userData.triplanarInstalled) return;
-  mat.userData.triplanarInstalled = true;
-  mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uWrapTex = { value: state.wrapTexture };
-    shader.uniforms.uWrapEnabled = { value: state.wrapTexture ? 1.0 : 0.0 };
-    shader.uniforms.uBoxMin = { value: wrapBoxMin.clone() };
-    shader.uniforms.uBoxSize = { value: wrapBoxSize.clone() };
-    shader.uniforms.uWrapScale = { value: state.wrapScale };
-    shader.uniforms.uWrapOffset = { value: state.wrapOffset.clone() };
-
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vWorldPosTri;\nvarying vec3 vWorldNormalTri;`)
-      .replace('#include <project_vertex>', `#include <project_vertex>\nvWorldPosTri = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWorldNormalTri = normalize(mat3(modelMatrix) * objectNormal);`);
-
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vWorldPosTri;\nvarying vec3 vWorldNormalTri;\nuniform sampler2D uWrapTex;\nuniform float uWrapEnabled;\nuniform vec3 uBoxMin;\nuniform vec3 uBoxSize;\nuniform float uWrapScale;\nuniform vec3 uWrapOffset;`)
-      .replace('#include <map_fragment>', `
-        {
-          vec3 n = abs(normalize(vWorldNormalTri));
-          n = n / (n.x + n.y + n.z + 1e-5);
-          vec3 uvw = (vWorldPosTri - uWrapOffset - uBoxMin) / uBoxSize;
-          vec3 centeredUvw = (uvw - 0.5) * uWrapScale + 0.5;
-          vec4 texX = texture2D(uWrapTex, centeredUvw.zy);
-          vec4 texY = texture2D(uWrapTex, centeredUvw.xz);
-          vec4 texZ = texture2D(uWrapTex, centeredUvw.xy);
-          vec4 triColor = texX * n.x + texY * n.y + texZ * n.z;
-          diffuseColor.rgb = mix(diffuseColor.rgb, triColor.rgb, uWrapEnabled);
-        }
-      `);
-
-    mat.userData.shaderRef = shader;
-  };
-  mat.needsUpdate = true;
-}
-
-function updateTriplanarUniforms(mat) {
-  wrapMaterials.add(mat);
-  const shader = mat.userData.shaderRef;
-  if (!shader) return;
-  shader.uniforms.uWrapEnabled.value = state.wrapTexture ? 1.0 : 0.0;
-  if (state.wrapTexture) shader.uniforms.uWrapTex.value = state.wrapTexture;
-  shader.uniforms.uBoxMin.value.copy(wrapBoxMin);
-  shader.uniforms.uBoxSize.value.copy(wrapBoxSize);
-  shader.uniforms.uWrapScale.value = state.wrapScale;
-  shader.uniforms.uWrapOffset.value.copy(state.wrapOffset);
-}
-
-function liveUpdateWrapOffset() {
-  wrapMaterials.forEach((mat) => {
-    const shader = mat.userData.shaderRef;
-    if (shader) shader.uniforms.uWrapOffset.value.copy(state.wrapOffset);
+function updateTagStatusLabels() {
+  Object.entries(TAG_DEFS).forEach(([cat, def]) => {
+    const n = tagState[cat].length;
+    document.getElementById(def.status).textContent = n > 0
+      ? `${n} yüzey işaretli.`
+      : `Henüz ${def.label.toLowerCase()} yüzeyi işaretlenmedi.`;
   });
 }
 
-function applyPaintOrWrapToMaterial(mat) {
-  ensureTriplanarShader(mat);
-  updateTriplanarUniforms(mat);
-  if (mat.color) mat.color.set(state.wrapTexture ? 0xffffff : (state.paint || 0xffffff));
-  if ('metalness' in mat) mat.metalness = PAINT_METALNESS;
-  if ('roughness' in mat) mat.roughness = PAINT_ROUGHNESS;
+function beginTagMode(category) {
+  if (!targetRoot) return;
+  if (activeTagCategory) cancelTagMode();
+  activeTagCategory = category;
+  pendingTagMeshes = tagState[category].slice(); // önceki işaretleri koru, düzenlemeye devam et
+  pendingTagMeshes.forEach((m) => setMeshHighlighted(m, true));
+  const def = TAG_DEFS[category];
+  document.getElementById(def.banner).style.display = 'block';
+  document.getElementById(def.actions).style.display = 'flex';
+  updateTagBannerCount();
 }
 
-function applyPaintToGroup(group, carbonOnly) {
-  if (!state.paint && !state.wrapTexture) return;
-  recomputeWrapBox();
-  const meshes = collectByPredicate(group, isG80ExteriorPaint);
-  uniqueMaterials(meshes).forEach(applyPaintOrWrapToMaterial);
+function cancelTagMode() {
+  if (!activeTagCategory) return;
+  const def = TAG_DEFS[activeTagCategory];
+  // sadece bu oturumda eklenip onaylanmamış vurguları geri al, kaydedilmiş işaretleri koru
+  pendingTagMeshes.forEach((m) => { if (!tagState[activeTagCategory].includes(m)) setMeshHighlighted(m, false); });
+  tagState[activeTagCategory].forEach((m) => setMeshHighlighted(m, true));
+  document.getElementById(def.banner).style.display = 'none';
+  document.getElementById(def.actions).style.display = 'none';
+  activeTagCategory = null;
+  pendingTagMeshes = [];
 }
 
-function applyPaint() {
-  if (currentVehicleId !== 'g20') return;
-  if (!state.paint && !state.wrapTexture) return;
-  recomputeWrapBox();
-  const g20PaintMeshes = collectByPredicate(g20Root, (n) => SET_PAINT.has(n));
-  uniqueMaterials(g20PaintMeshes).forEach(applyPaintOrWrapToMaterial);
-  Object.values(partState).forEach((st) => { if (st.g80Group) applyPaintToGroup(st.g80Group); });
+function finishTagMode() {
+  if (!activeTagCategory) return;
+  const category = activeTagCategory;
+  const def = TAG_DEFS[category];
+  tagState[category].forEach((m) => setMeshHighlighted(m, false));
+  tagState[category] = pendingTagMeshes.slice();
+  tagState[category].forEach((m) => setMeshHighlighted(m, false));
+  document.getElementById(def.banner).style.display = 'none';
+  document.getElementById(def.actions).style.display = 'none';
+  activeTagCategory = null;
+  pendingTagMeshes = [];
+  updateTagStatusLabels();
+
+  if (category === 'body' && state.paint) applyBodyPaint();
+  if (category === 'rim' && state.rim) applyRimColor();
+  if (category === 'headlight') updateHeadlightState();
+}
+
+Object.entries(TAG_DEFS).forEach(([cat, def]) => {
+  document.getElementById(def.btn).addEventListener('click', () => beginTagMode(cat));
+  document.getElementById(def.finish).addEventListener('click', finishTagMode);
+  document.getElementById(def.cancel).addEventListener('click', cancelTagMode);
+});
+
+function applyBodyPaint() {
+  if (!state.paint || tagState.body.length === 0) return;
+  uniqueMaterials(tagState.body).forEach((mat) => {
+    if (mat.color) mat.color.set(state.paint);
+    if ('metalness' in mat) mat.metalness = PAINT_METALNESS;
+    if ('roughness' in mat) mat.roughness = PAINT_ROUGHNESS;
+    mat.needsUpdate = true;
+  });
   updateHud();
 }
 
-function applyRim() {
-  if (currentVehicleId !== 'g20') return;
-  if (!state.rim) return;
-  const meshes = collectByPredicate(g20Root, isG20Rim);
-  uniqueMaterials(meshes).forEach((mat) => {
+function applyRimColor() {
+  if (!state.rim || tagState.rim.length === 0) return;
+  uniqueMaterials(tagState.rim).forEach((mat) => {
     if (mat.color) mat.color.set(state.rim.hex);
     if ('metalness' in mat) mat.metalness = state.rim.metalness;
     if ('roughness' in mat) mat.roughness = state.rim.roughness;
@@ -1200,60 +1186,65 @@ function applyRim() {
 function updateHeadlightState() {
   headlightPointLights.forEach((l) => scene.remove(l));
   headlightPointLights.length = 0;
-  if (!g20Root) return;
 
-  let beamMeshes = [];
-  const hlState = partState.headlights;
-  if (hlState && hlState.installed && hlState.g80Group) {
-    beamMeshes = collectByPredicate(hlState.g80Group, isHeadlightBeam);
-    uniqueMaterials(beamMeshes).forEach((mat) => {
-      if ('emissive' in mat) {
-        mat.emissive.set(state.lights ? 0xfff2c8 : 0x000000);
-        mat.emissiveIntensity = state.lights ? 2.4 : 0;
-      }
-    });
-  } else if (currentVehicleId === 'g20') {
-    const g20Lights = collectByPredicate(g20Root, (n) => SET_HEADLIGHTS.has(n));
-    uniqueMaterials(g20Lights).forEach((mat) => {
-      if ('emissive' in mat) {
-        mat.emissive.set(state.lights ? 0xfff6d8 : 0x000000);
-        mat.emissiveIntensity = state.lights ? 1.6 : 0;
-      }
-    });
-    beamMeshes = g20Lights;
-  }
+  const meshes = tagState.headlight;
+  if (meshes.length === 0 || !targetRoot) { updateHud(); return; }
 
-  const seenSides = {};
-  beamMeshes.forEach((m) => {
-    const side = /_l[._]|headlight_l/i.test(m.name) ? 'L' : 'R';
-    if (seenSides[side]) return;
-    seenSides[side] = true;
-    const box = computeWorldBox(m);
-    const c = new THREE.Vector3();
-    box.getCenter(c);
+  uniqueMaterials(meshes).forEach((mat) => {
+    if ('emissive' in mat) {
+      mat.emissive.set(state.lights ? 0xfff2c8 : 0x000000);
+      mat.emissiveIntensity = state.lights ? 2.2 : 0;
+      mat.needsUpdate = true;
+    }
+  });
+
+  // Far ışıklarını sol/sağ olarak grupla (hedef aracın merkezine göre X ekseni)
+  const centerBox = new THREE.Box3().setFromObject(targetRoot);
+  const centerX = centerBox.getCenter(new THREE.Vector3()).x;
+  const sides = { L: [], R: [] };
+  meshes.forEach((m) => {
+    const wb = computeWorldBox(m);
+    const c = wb.getCenter(new THREE.Vector3());
+    (c.x < centerX ? sides.L : sides.R).push(wb);
+  });
+  Object.values(sides).forEach((boxes) => {
+    if (!boxes.length) return;
+    const union = boxes[0].clone();
+    boxes.slice(1).forEach((b) => union.union(b));
+    const c = union.getCenter(new THREE.Vector3());
     const light = new THREE.PointLight(0xfff2c8, 3, 4, 2);
     light.position.copy(c);
     light.visible = state.lights;
     scene.add(light);
     headlightPointLights.push(light);
   });
+  updateHud();
 }
+
+document.getElementById('toggleLights').addEventListener('change', (e) => {
+  state.lights = e.target.checked;
+  if (tagState.headlight.length === 0 && state.lights) {
+    alert('Önce "Far Yüzeylerini İşaretle" ile far camlarını işaretleyin.');
+    e.target.checked = false;
+    state.lights = false;
+    return;
+  }
+  updateHeadlightState();
+});
 
 /* =====================================================================
    HUD
 ===================================================================== */
 function updateHud() {
-  const installedLabels = Object.keys(partState)
-    .filter((k) => partState[k].installed)
-    .map((k) => PART_DEFS[k].label);
-  document.getElementById('hudParts').textContent = installedLabels.length ? installedLabels.join(', ') : 'Yok';
-  document.getElementById('hudPaint').textContent = state.wrapTexture ? `Kaplama: ${state.wrapFileName || 'resim'}` : (state.paintName || '—');
+  const installedNames = Object.keys(customParts).filter((n) => customParts[n].installed);
+  document.getElementById('hudParts').textContent = installedNames.length ? installedNames.join(', ') : 'Yok';
+  document.getElementById('hudPaint').textContent = state.paintName || '—';
   document.getElementById('hudRim').textContent = state.rimName || '—';
   document.getElementById('hudLights').textContent = state.lights ? 'Açık' : 'Kapalı';
 }
 
 /* =====================================================================
-   UI BAĞLAMA
+   UI BAĞLAMA — RENK PALETLERİ
 ===================================================================== */
 function buildSwatches(containerId, colors, kind) {
   const container = document.getElementById(containerId);
@@ -1267,19 +1258,12 @@ function buildSwatches(containerId, colors, kind) {
       el.classList.add('is-active');
       if (kind === 'rim') {
         state.rim = c; state.rimName = c.name;
-        applyRim();
+        if (tagState.rim.length === 0) { alert('Önce "Jant Yüzeylerini İşaretle" ile jantları işaretleyin.'); return; }
+        applyRimColor();
       } else {
-        if (state.wrapTexture) {
-          state.wrapTexture.dispose();
-          state.wrapTexture = null;
-          state.wrapFileName = null;
-          const wu = document.getElementById('wrapUpload'); if (wu) wu.value = '';
-          const wpw = document.getElementById('wrapPreviewWrap'); if (wpw) wpw.style.display = 'none';
-          const wr = document.getElementById('wrapRemove'); if (wr) wr.style.display = 'none';
-          const wsw = document.getElementById('wrapScaleWrap'); if (wsw) wsw.style.display = 'none';
-        }
         state.paint = c.hex; state.paintName = c.name;
-        applyPaint();
+        if (tagState.body.length === 0) { alert('Önce "Gövde Yüzeylerini İşaretle" ile gövdeyi işaretleyin.'); return; }
+        applyBodyPaint();
       }
     });
     container.appendChild(el);
@@ -1290,170 +1274,31 @@ buildSwatches('rimSwatches', RIM_COLORS, 'rim');
 
 document.getElementById('paintCustom').addEventListener('input', (e) => {
   document.querySelectorAll('#paintSwatches .swatch').forEach((s) => s.classList.remove('is-active'));
-  if (state.wrapTexture) {
-    state.wrapTexture.dispose();
-    state.wrapTexture = null;
-    state.wrapFileName = null;
-    document.getElementById('wrapUpload').value = '';
-    document.getElementById('wrapPreviewWrap').style.display = 'none';
-    document.getElementById('wrapRemove').style.display = 'none';
-    document.getElementById('wrapScaleWrap').style.display = 'none';
-  }
   state.paint = e.target.value;
   state.paintName = 'Özel';
-  applyPaint();
+  if (tagState.body.length === 0) { alert('Önce "Gövde Yüzeylerini İşaretle" ile gövdeyi işaretleyin.'); return; }
+  applyBodyPaint();
 });
 
 /* =====================================================================
-   ARAÇ KAPLAMA (yüklenen resmi gövde dokusuna uygular)
+   KALİBRASYON MODU (yalnızca eklenmiş özel parçalar için)
 ===================================================================== */
-const textureLoader = new THREE.TextureLoader();
-document.getElementById('wrapUpload').addEventListener('change', (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = (ev) => {
-    const dataUrl = ev.target.result;
-    textureLoader.load(dataUrl, (tex) => {
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.wrapS = THREE.RepeatWrapping;
-      tex.wrapT = THREE.RepeatWrapping;
-      tex.needsUpdate = true;
-      if (state.wrapTexture) state.wrapTexture.dispose();
-      state.wrapTexture = tex;
-      state.wrapFileName = file.name;
-      applyPaint();
-
-      document.getElementById('wrapPreview').src = dataUrl;
-      document.getElementById('wrapFileName').textContent = file.name;
-      document.getElementById('wrapPreviewWrap').style.display = 'flex';
-      document.getElementById('wrapRemove').style.display = 'block';
-      document.getElementById('wrapScaleWrap').style.display = 'block';
-      document.querySelectorAll('#paintSwatches .swatch').forEach((s) => s.classList.remove('is-active'));
-    });
-  };
-  reader.readAsDataURL(file);
-});
-
-document.getElementById('wrapScale').addEventListener('input', (e) => {
-  state.wrapScale = parseFloat(e.target.value);
-  document.getElementById('wrapScaleValue').textContent = state.wrapScale.toFixed(2);
-  applyPaint();
-});
-
-/* Sahnede sürükleyerek kaplamayı konumlandırma */
-let wrapDragActive = false;
-let wrapDragLast = null;
-const _dragRight = new THREE.Vector3();
-const _dragUp = new THREE.Vector3();
-
-document.getElementById('wrapDragMode').addEventListener('change', (e) => {
-  wrapDragActive = e.target.checked;
-  controls.enabled = !wrapDragActive;
-});
-
-document.getElementById('wrapOffsetReset').addEventListener('click', () => {
-  state.wrapOffset.set(0, 0, 0);
-  liveUpdateWrapOffset();
-});
-
-renderer.domElement.addEventListener('pointerdown', (e) => {
-  if (!wrapDragActive) return;
-  wrapDragLast = { x: e.clientX, y: e.clientY };
-  renderer.domElement.setPointerCapture(e.pointerId);
-});
-renderer.domElement.addEventListener('pointermove', (e) => {
-  if (!wrapDragActive || !wrapDragLast) return;
-  const dx = e.clientX - wrapDragLast.x;
-  const dy = e.clientY - wrapDragLast.y;
-  wrapDragLast = { x: e.clientX, y: e.clientY };
-
-  _dragRight.set(1, 0, 0).applyQuaternion(camera.quaternion);
-  _dragUp.set(0, 1, 0).applyQuaternion(camera.quaternion);
-
-  const panSpeed = 1.2;
-  const dxWorld = (dx / renderer.domElement.clientWidth) * wrapBoxSize.x * panSpeed;
-  const dyWorld = (dy / renderer.domElement.clientHeight) * wrapBoxSize.y * panSpeed;
-
-  state.wrapOffset.addScaledVector(_dragRight, dxWorld);
-  state.wrapOffset.addScaledVector(_dragUp, -dyWorld);
-  liveUpdateWrapOffset();
-});
-renderer.domElement.addEventListener('pointerup', (e) => {
-  if (wrapDragLast) { try { renderer.domElement.releasePointerCapture(e.pointerId); } catch (err) {} }
-  wrapDragLast = null;
-});
-
-document.getElementById('wrapRemove').addEventListener('click', () => {
-  if (state.wrapTexture) { state.wrapTexture.dispose(); state.wrapTexture = null; }
-  state.wrapFileName = null;
-  state.wrapOffset.set(0, 0, 0);
-  document.getElementById('wrapUpload').value = '';
-  document.getElementById('wrapPreviewWrap').style.display = 'none';
-  document.getElementById('wrapRemove').style.display = 'none';
-  document.getElementById('wrapScaleWrap').style.display = 'none';
-  const dragToggle = document.getElementById('wrapDragMode');
-  dragToggle.checked = false;
-  wrapDragActive = false;
-  controls.enabled = true;
-  applyPaint();
-});
-
-const partLoadHint = document.getElementById('partLoadHint');
-function bindPartToggle(elId, key) {
-  document.getElementById(elId).addEventListener('change', async (e) => {
-    partLoadHint.textContent = e.target.checked ? `${PART_DEFS[key].label} takılıyor…` : '';
-    await togglePart(key, e.target.checked);
-    partLoadHint.textContent = '';
-    refreshCalibOptions();
-  });
-}
-bindPartToggle('partFrontBumper', 'frontBumper');
-bindPartToggle('partRearBumper', 'rearBumper');
-bindPartToggle('partHeadlights', 'headlights');
-
-document.getElementById('partSpoiler').addEventListener('change', async (e) => {
-  partLoadHint.textContent = e.target.checked ? 'Karbon spoiler takılıyor…' : '';
-  await toggleSpoiler(e.target.checked);
-  partLoadHint.textContent = '';
-  refreshCalibOptions();
-});
-
-/* =====================================================================
-   KALİBRASYON MODU
-===================================================================== */
-const CALIB_LABELS = {
-  frontBumper: 'Ön Tampon & Izgara',
-  rearBumper: 'Arka Tampon',
-  headlights: 'Farlar',
-  spoiler: 'Karbon Arka Spoiler',
-};
 function getCalibGroup(key) {
   if (key && key.startsWith('custom:')) {
     const part = customParts[key.slice(7)];
     return part ? part.group : null;
   }
-  if (key === 'spoiler') return spoilerGroup;
-  return partState[key] ? partState[key].g80Group : null;
+  return null;
 }
 function refreshCalibOptions() {
   const select = document.getElementById('calibPartSelect');
   const prev = select.value;
   select.innerHTML = '';
-  Object.keys(CALIB_LABELS).forEach((key) => {
-    const group = getCalibGroup(key);
-    if (group && group.visible) {
-      const opt = document.createElement('option');
-      opt.value = key;
-      opt.textContent = CALIB_LABELS[key];
-      select.appendChild(opt);
-    }
-  });
   Object.entries(customParts).forEach(([name, part]) => {
     if (part.installed && part.group) {
       const opt = document.createElement('option');
       opt.value = 'custom:' + name;
-      opt.textContent = `${name} (özel)`;
+      opt.textContent = name;
       select.appendChild(opt);
     }
   });
@@ -1470,18 +1315,48 @@ function onCalibPartChange() {
     transformControls.detach();
   }
 }
+document.getElementById('calibPartSelect').addEventListener('change', onCalibPartChange);
+document.getElementById('calibModeSeg').addEventListener('click', (e) => {
+  const btn = e.target.closest('.seg-btn');
+  if (!btn) return;
+  [...e.currentTarget.children].forEach((b) => b.classList.toggle('is-active', b === btn));
+  transformControls.setMode(btn.dataset.mode);
+});
+document.getElementById('calibReset').addEventListener('click', () => {
+  const key = document.getElementById('calibPartSelect').value;
+  if (!key) return;
+  if (key.startsWith('custom:')) refitCustomPart(key.slice(7));
+  transformControls.attach(getCalibGroup(key));
+});
 document.getElementById('calibEnable').addEventListener('change', (e) => {
   const on = e.target.checked;
   document.getElementById('calibControls').style.display = on ? 'block' : 'none';
   if (on) { refreshCalibOptions(); } else { transformControls.detach(); }
 });
 
-function frameCarInView(carObject) {
+const debugMaterial = new THREE.MeshBasicMaterial({ color: 0x39ff6a, wireframe: true, depthTest: false });
+let debugOriginalMaterials = null;
+document.getElementById('debugWireframe').addEventListener('change', (e) => {
+  const allGroups = Object.values(customParts).map((p) => p.group).filter(Boolean);
+  if (e.target.checked) {
+    debugOriginalMaterials = new Map();
+    allGroups.forEach((g) => g.traverse((o) => {
+      if (o.isMesh) { debugOriginalMaterials.set(o, o.material); o.material = debugMaterial; }
+    }));
+  } else if (debugOriginalMaterials) {
+    debugOriginalMaterials.forEach((mat, obj) => { obj.material = mat; });
+    debugOriginalMaterials = null;
+  }
+});
+
+/* =====================================================================
+   GÖRÜNÜM (kamera / ortam / döndürme / zemin yüksekliği)
+===================================================================== */
+function frameBoxInView(box) {
   const panelEl = document.querySelector('.panel');
   const vw = viewportEl.clientWidth;
   const vh = viewportEl.clientHeight;
 
-  const box = new THREE.Box3().setFromObject(carObject);
   const size = box.getSize(new THREE.Vector3());
   const center = box.getCenter(new THREE.Vector3());
   const radius = Math.max(size.x, size.y, size.z) * 0.62;
@@ -1517,60 +1392,9 @@ function frameCarInView(carObject) {
 
   renderer.setSize(vw, vh);
 }
-
-const debugMaterial = new THREE.MeshBasicMaterial({ color: 0x39ff6a, wireframe: true, depthTest: false });
-let debugOriginalMaterials = null;
-document.getElementById('debugWireframe').addEventListener('change', (e) => {
-  const allGroups = [...Object.values(partState).map((s) => s.g80Group), spoilerGroup, ...Object.values(customParts).map((p) => p.group)].filter(Boolean);
-  if (e.target.checked) {
-    debugOriginalMaterials = new Map();
-    allGroups.forEach((g) => g.traverse((o) => {
-      if (o.isMesh) { debugOriginalMaterials.set(o, o.material); o.material = debugMaterial; }
-    }));
-    console.log(`Tel kafes modu açık — sahnede ${allGroups.reduce((n, g) => n + g.children.length, 0)} takılı M3 parça grubu mesh'i yeşil tel kafes olarak gösteriliyor.`);
-  } else if (debugOriginalMaterials) {
-    debugOriginalMaterials.forEach((mat, obj) => { obj.material = mat; });
-    debugOriginalMaterials = null;
-  }
-});
-document.getElementById('calibPartSelect').addEventListener('change', onCalibPartChange);
-document.getElementById('calibModeSeg').addEventListener('click', (e) => {
-  const btn = e.target.closest('.seg-btn');
-  if (!btn) return;
-  [...e.currentTarget.children].forEach((b) => b.classList.toggle('is-active', b === btn));
-  transformControls.setMode(btn.dataset.mode);
-});
-document.getElementById('calibCopy').addEventListener('click', () => {
-  const key = document.getElementById('calibPartSelect').value;
-  const group = getCalibGroup(key);
-  if (!group) return;
-  const p = group.position, r = group.rotation, s = group.scale;
-  const fmt = (n) => Math.round(n * 10000) / 10000;
-  const isCustom = key.startsWith('custom:');
-  const label = isCustom ? key.slice(7) : key;
-  const values = `{ position:[${fmt(p.x)},${fmt(p.y)},${fmt(p.z)}], rotation:[${fmt(r.x)},${fmt(r.y)},${fmt(r.z)}], scale:[${fmt(s.x)},${fmt(s.y)},${fmt(s.z)}] }`;
-  const snippet = isCustom ? values : `${key}: ${values},`;
-  navigator.clipboard.writeText(snippet).then(() => {
-    const toast = document.getElementById('calibToast');
-    toast.classList.add('is-visible');
-    setTimeout(() => toast.classList.remove('is-visible'), 2200);
-  });
-  console.log(`"${label}" için kopyalanan değerler:\n` + snippet + (isCustom ? '\n(Bu özel parça bir oturum içindir; main.js\'e eklemeye gerek yok, sadece not almak isterseniz kopyalandı.)' : ''));
-});
-document.getElementById('calibReset').addEventListener('click', () => {
-  const key = document.getElementById('calibPartSelect').value;
-  if (!key) return;
-  if (key === 'spoiler') refitSpoiler();
-  else if (key.startsWith('custom:')) refitCustomPart(key.slice(7));
-  else refitPart(key);
-  transformControls.attach(getCalibGroup(key));
-});
-
-document.getElementById('toggleLights').addEventListener('change', (e) => {
-  state.lights = e.target.checked;
-  updateHeadlightState();
-  updateHud();
-});
+function frameCarInView(carObject) {
+  frameBoxInView(new THREE.Box3().setFromObject(carObject));
+}
 
 document.getElementById('toggleRotate').addEventListener('change', (e) => { state.autoRotate = e.target.checked; });
 
@@ -1590,22 +1414,30 @@ document.getElementById('resetCam').addEventListener('click', () => {
   controls.update();
 });
 
+document.getElementById('heightAdjust').addEventListener('input', (e) => {
+  const offset = parseFloat(e.target.value);
+  document.getElementById('heightValue').textContent = offset.toFixed(2);
+  if (targetRoot) targetRoot.position.y = baseGroundY + offset;
+});
+
+/* =====================================================================
+   DIŞA AKTAR
+===================================================================== */
 document.getElementById('exportPng').addEventListener('click', () => {
   renderer.render(scene, camera);
   const url = renderer.domElement.toDataURL('image/png');
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'bmw-g20-m3-configurator.png';
+  a.download = 'arac-konfiguratoru.png';
   a.click();
 });
 
 document.getElementById('exportConfig').addEventListener('click', () => {
-  const installed = Object.keys(partState).filter((k) => partState[k].installed).map((k) => PART_DEFS[k].label);
+  const installed = Object.keys(customParts).filter((n) => customParts[n].installed);
   const lines = [
     `ARAÇ: ${document.getElementById('hudVehicle').textContent}`,
-    `TAKILI M3 PARÇALARI: ${installed.length ? installed.join(', ') : 'Yok'}`,
-    `KARBON SPOİLER: ${spoilerGroup && spoilerGroup.visible ? 'Takılı' : 'Yok'}`,
-    `BOYA: ${state.wrapTexture ? `Kaplama (${state.wrapFileName || 'resim'})` : (state.paintName || 'Varsayılan')}`,
+    `TAKILI PARÇALAR: ${installed.length ? installed.join(', ') : 'Yok'}`,
+    `GÖVDE: ${state.paintName || 'Varsayılan'}`,
     `JANT: ${state.rimName || 'Varsayılan'}`,
     `FARLAR: ${state.lights ? 'Açık' : 'Kapalı'}`,
   ].join('\n');
@@ -1623,19 +1455,18 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
-  if (g20Root) frameCarInView(g20Root);
+  if (targetRoot) frameCarInView(targetRoot);
 });
 window.addEventListener('orientationchange', () => {
-  setTimeout(() => { if (g20Root) frameCarInView(g20Root); }, 250);
+  setTimeout(() => { if (targetRoot) frameCarInView(targetRoot); }, 250);
 });
 
 const clock = new THREE.Clock();
 function animate() {
   requestAnimationFrame(animate);
   const dt = clock.getDelta();
-  if (state.autoRotate && g20Root) g20Root.rotation.y += dt * 0.35;
+  if (state.autoRotate && targetRoot) targetRoot.rotation.y += dt * 0.35;
   controls.update();
-  Object.values(partHelpers).forEach((h) => h.update());
   renderer.render(scene, camera);
 }
 animate();
@@ -1646,6 +1477,10 @@ animate();
 let baseGroundY = 0;
 (async function init() {
   vehicleManifest = await loadVehicleManifest();
+  if (vehicleManifest.length === 0) {
+    showLoader('models/manifest.json bulunamadı — lütfen en az bir araç ekleyin');
+    return;
+  }
   populateVehicleSelect(vehicleManifest);
   const donorSelect = document.getElementById('donorVehicleSelect');
   donorSelect.innerHTML = '';
@@ -1657,12 +1492,6 @@ let baseGroundY = 0;
   const def = vehicleManifest.find((v) => v.default) || vehicleManifest[0];
   await loadVehicle(def);
 })();
-
-document.getElementById('heightAdjust').addEventListener('input', (e) => {
-  const offset = parseFloat(e.target.value);
-  document.getElementById('heightValue').textContent = offset.toFixed(2);
-  if (g20Root) g20Root.position.y = baseGroundY + offset;
-});
 
 window.addEventListener('keydown', (e) => {
   if (e.key.toLowerCase() !== 'c') return;

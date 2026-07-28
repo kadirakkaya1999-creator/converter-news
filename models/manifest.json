@@ -1,8 +1,11 @@
 {
   "vehicles": [
+    { "id": "g80", "label": "BMW G80", "file": "g80_m3.glb", "default": true },
     { "id": "g20", "label": "BMW G20 330i", "file": "g20_330i.glb", "default": true },
     { "id": "honda", "label": "Honda Civic", "file": "honda.glb", "default": false },
     { "id": "honda2", "label": "Honda Civic 2", "file": "honda2.glb", "default": false },
-    { "id": "egea", "label": "Fiat Egea", "file": "egea.glb", "default": false }
+    { "id": "egea", "label": "Fiat Egea", "file": "egea.glb", "default": false },
+    { "id": "ford2", "label": "Ford Focus Rs", "file": "ford2.glb", "default": false }
+
   ]
 }
